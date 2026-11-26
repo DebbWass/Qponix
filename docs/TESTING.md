@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**178 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**213 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -38,11 +38,16 @@
 | `data/prefs/AppPreferencesTest` (8) | Robolectric + DataStore | הוספה/הסרה אטומית, ניקוי פסיקים, IDs שנדחו, ברירות מחדל |
 | `util/BackupRoundTripTest` (19) | Robolectric + Room | round-trip v3 + מיפוי יומן, היקף snapshot (מחוקים/ממתינים), השמטת טקסט הודעות, תאימות v1/v2 (יומן יתום), אימות מלא לפני כתיבה (רשומה אחרונה פגומה / טיפוס שגוי), rollback + ניסיון חוזר, שחזור כפול אידמפוטנטי (כולל ידניים), כתיבה ל-URI של SAF והצלחה/כישלון של חותמת הגיבוי |
 | `privacy/PrivacyTest` (6) | Robolectric + ShadowLog | אין קוד/שולח/טקסט הודעה בלוג (parser, ייבוא Inbox, שחזור פגום); `allowBackup=false`; data_extraction_rules מחריג הכול מענן ומהעברה בין מכשירים |
-| `domain/usecase/ImportFromSmsUseCaseTest` (3) | MockK + Room | פיצול auto/pending, אידמפוטנטיות, שמירת pending |
-| `ui/screens/home/HomeViewModelTest` (4) | MockK + Turbine | פיצול active/expired, dedup, מצב בחירה מרובה |
+| `domain/usecase/ImportFromSmsUseCaseTest` (5) | MockK + Room | פיצול auto/pending, אידמפוטנטיות, שמירת pending, סטטוס סריקה (מלאה/חלקית/נכשלה/ללא הרשאה), ספירת כפילויות |
+| `data/ingest/MessageIngestorTest` (7) | Robolectric + Room | קליטה בזמן-אמת: קופון חדש / ממתין ("ממתין לאישורך"), מתג "קופון חדש" כבוי, כפילות בין מסלולים, מזהה שנדחה, טבלת מדיניות התראות |
+| `data/repository/IntakeDedupTest` (8) | Robolectric + Room | חלון ±24h, קוד ללא רגישות לאותיות, קוד חוזר אחרי החלון, שולחים שונים, מחוק לא חוזר, ידניים פטורים, קליטה מקבילה = שורה אחת, תזכורות לא כוללות ממתינים |
+| `data/sms/SmsReaderTest` (2) | Robolectric | אין הרשאה ≠ תיבה ריקה; Provider ללא cursor = כישלון |
+| `data/whatsapp/WhatsAppNotificationExtractorTest` (6) | Robolectric | חילוץ סינכרוני, WhatsApp + Business, BIG_TEXT/TEXT_LINES, ללא טקסט, חבילות/אירועים אחרים, מזהה מקור יציב |
+| `util/NotificationStatusTest` (4) | Robolectric (SDK 34) | ENABLED / PERMISSION_REQUIRED / APP_DISABLED / CHANNEL_DISABLED |
+| `ui/screens/home/HomeViewModelTest` (8) | MockK + Turbine | פיצול active/expired, dedup, מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
 | `ui/screens/detail/DetailViewModelTest` (9) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
 | `ui/screens/add/AddCouponViewModelTest` (9) | MockK | ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
-| `ui/screens/settings/SettingsViewModelTest` (4) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא |
+| `ui/screens/settings/SettingsViewModelTest` (6) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא, מצב מערכת (שלילה → אישור), מתגי התראות עצמאיים |
 | `ui/screens/settings/KeywordsViewModelTest` (3) | MockK + Turbine | שיקוף מצב, האצלה לעדכונים אטומיים |
 | `ui/screens/statistics/StatisticsViewModelTest` (2) | MockK | אגרגציה, בטיחות אפס-נתונים |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |

@@ -9,7 +9,12 @@ import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.ExportResult
 import com.cupons.sms.util.ImportManager
+import com.cupons.sms.util.SystemAccess
+import com.cupons.sms.util.SystemStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.cupons.sms.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +26,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
+    /** תזכורות תפוגה */
     val notificationsEnabled  : Boolean         = true,
+    /** התראות "קופון חדש" / "ממתין לאישור" */
+    val newCouponNotificationsEnabled: Boolean  = true,
     val notificationDaysBefore: Int             = 3,
     val whatsappEnabled       : Boolean         = false,
     val lastBackupTimestamp   : Long            = 0L
@@ -39,20 +47,24 @@ class SettingsViewModel @Inject constructor(
     private val exportManager: ExportManager,
     private val importManager: ImportManager,
     private val dao          : CouponDao,
-    private val smsParser    : SmsParser
+    private val smsParser    : SmsParser,
+    private val systemAccess : SystemAccess,
+    @DefaultDispatcher private val computeDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
         prefs.notificationsEnabled,
+        prefs.newCouponNotificationsEnabled,
         prefs.notificationDaysBefore,
         prefs.whatsappEnabled,
         prefs.lastBackupTimestamp
-    ) { notifEnabled, days, waEnabled, lastBackup ->
+    ) { expiryEnabled, newEnabled, days, waEnabled, lastBackup ->
         SettingsUiState(
-            notificationsEnabled   = notifEnabled,
-            notificationDaysBefore = days,
-            whatsappEnabled        = waEnabled,
-            lastBackupTimestamp    = lastBackup
+            notificationsEnabled          = expiryEnabled,
+            newCouponNotificationsEnabled = newEnabled,
+            notificationDaysBefore        = days,
+            whatsappEnabled               = waEnabled,
+            lastBackupTimestamp           = lastBackup
         )
     }.stateIn(
         scope        = viewModelScope,
@@ -63,8 +75,23 @@ class SettingsViewModel @Inject constructor(
     private val _backupState = MutableStateFlow(BackupUiState())
     val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
 
+    // ─── מצב מערכת אפקטיבי (הרשאות / ערוצים / נגישות) ───
+    private val _systemStatus = MutableStateFlow(SystemStatus())
+    val systemStatus: StateFlow<SystemStatus> = _systemStatus.asStateFlow()
+
+    /** נקרא בכל חזרה למסך (ON_RESUME) ואחרי תשובת בקשת הרשאה — משקף גם שלילה מאוחרת */
+    fun refreshSystemStatus() {
+        _systemStatus.value = systemAccess.current()
+    }
+
+    /** תזכורות תפוגה */
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setNotificationsEnabled(enabled) }
+    }
+
+    /** התראות "קופון חדש" / "ממתין לאישור" (SMS + WhatsApp) */
+    fun setNewCouponNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setNewCouponNotificationsEnabled(enabled) }
     }
 
     fun setNotificationDaysBefore(days: Int) {
@@ -130,19 +157,20 @@ class SettingsViewModel @Inject constructor(
      * משתמש ב-EXPIRY_PATTERNS המעודכנים כדי לחלץ תאריך מגוף ה-SMS המקורי.
      */
     fun rescanExpiryDates() {
+        if (_backupState.value.isRescanning) return
+        _backupState.update { it.copy(isRescanning = true, backupMessage = null) }
         viewModelScope.launch {
-            _backupState.update { it.copy(isRescanning = true, backupMessage = null) }
             try {
                 val coupons = dao.getCouponsWithNoExpiry()
-                var updated = 0
-                coupons.forEach { entity ->
-                    val body = entity.rawSmsBody ?: return@forEach
-                    val expiresAt = smsParser.extractExpiryOnly(body, entity.receivedAt)
-                    if (expiresAt != null) {
-                        dao.updateExpiresAt(entity.id, expiresAt)
-                        updated++
+                // פרסור (CPU) מחוץ ל-Main thread
+                val found = withContext(computeDispatcher) {
+                    coupons.mapNotNull { entity ->
+                        val body = entity.rawSmsBody ?: return@mapNotNull null
+                        smsParser.extractExpiryOnly(body, entity.receivedAt)?.let { entity.id to it }
                     }
                 }
+                found.forEach { (id, expiresAt) -> dao.updateExpiresAt(id, expiresAt) }
+                val updated = found.size
                 _backupState.update {
                     it.copy(
                         isRescanning  = false,
@@ -154,7 +182,7 @@ class SettingsViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _backupState.update {
-                    it.copy(isRescanning = false, backupMessage = "שגיאה בסריקה: ${e.message}")
+                    it.copy(isRescanning = false, backupMessage = "הסריקה מחדש נכשלה")
                 }
             }
         }

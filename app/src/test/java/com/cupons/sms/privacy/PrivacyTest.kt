@@ -10,6 +10,7 @@ import com.cupons.sms.data.repository.CouponRepositoryImpl
 import com.cupons.sms.data.sms.RawSmsMessage
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.data.sms.SmsReader
+import com.cupons.sms.data.sms.SmsScanResult
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
 import com.cupons.sms.util.ImportManager
 import io.mockk.coEvery
@@ -87,9 +88,12 @@ class PrivacyTest {
         every { prefs.customKeywords } returns flowOf(setOf("מילה-פרטית"))
         every { prefs.customBlacklist } returns flowOf(emptySet())
         val parsed = SmsParser().parse(body, sender, 1000L)!!
-        coEvery { reader.readAll(any(), any(), any()) } returns listOf(
-            RawSmsMessage("1", sender, body, 1000L, parsed),
-            RawSmsMessage("2", sender, body, 1000L, parsed.copy(requiresUserConfirmation = true))
+        coEvery { reader.readAll(any(), any(), any()) } returns SmsScanResult(
+            listOf(
+                RawSmsMessage("1", sender, body, 1000L, parsed),
+                RawSmsMessage("2", sender, body, 1000L, parsed.copy(requiresUserConfirmation = true))
+            ),
+            sourcesScanned = 2, sourcesFailed = 0
         )
         ImportFromSmsUseCase(reader, CouponRepositoryImpl(db, db.couponDao(), db.usageLogDao()), prefs)()
         assertLogsClean()

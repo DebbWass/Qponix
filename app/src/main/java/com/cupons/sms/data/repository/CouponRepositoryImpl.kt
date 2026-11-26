@@ -63,17 +63,17 @@ class CouponRepositoryImpl @Inject constructor(
 
     // ─── Mutations ───
 
-    override suspend fun insertCoupon(coupon: Coupon): Long {
-        // הגנת כפילויות תוכן לקופונים ממקור SMS/WhatsApp (smsId != null):
-        // אותה הודעה יכולה להגיע גם בזמן אמת (sms_id סינתטי) וגם בסריקת Inbox
-        // (sms_id של ה-Provider) — sms_id שונה, אז האינדקס הייחודי לא תופס.
-        // קופונים ידניים (smsId == null) פטורים כדי לא לחסום הזנה חוזרת מכוונת.
-        if (coupon.smsId != null &&
-            couponDao.countByCodeAndSender(coupon.couponCode, coupon.sender) > 0
-        ) {
-            return -1L
+    /**
+     * הכנסת קופון. לקופון ממקור SMS/WhatsApp (smsId != null) — בדיקת כפילות והכנסה
+     * באותה טרנזקציה (אטומי מול קליטה מקבילה של אותה הודעה מזמן-אמת ומסריקה).
+     * כפילות = [isIntakeDuplicate]. קופונים ידניים (smsId == null) פטורים.
+     * @return rowId חדש, או -1 לכפילות / sms_id קיים.
+     */
+    override suspend fun insertCoupon(coupon: Coupon): Long = db.withTransaction {
+        if (coupon.smsId != null && isIntakeDuplicate(couponDao, coupon.couponCode, coupon.sender, coupon.receivedAt)) {
+            return@withTransaction -1L
         }
-        return couponDao.insert(coupon.toEntity())
+        couponDao.insert(coupon.toEntity())
     }
 
     /**
@@ -216,6 +216,17 @@ class CouponRepositoryImpl @Inject constructor(
     companion object {
         /** קידומת הערה לרשומת "תיקון יתרה" (amountUsed = 0) */
         const val CORRECTION_PREFIX = "תיקון יתרה"
+
+        /** חלון זמן לזיהוי אותה הודעה בין מסלולי קליטה (±24 שעות) */
+        const val INTAKE_DEDUP_WINDOW_MS = 24L * 60 * 60 * 1000
+
+        /** כלל כפילויות הקליטה המשותף (קליטה + שחזור גיבוי) */
+        suspend fun isIntakeDuplicate(dao: CouponDao, code: String, sender: String, receivedAt: Long): Boolean =
+            dao.countIntakeDuplicates(
+                code, sender,
+                receivedAt - INTAKE_DEDUP_WINDOW_MS,
+                receivedAt + INTAKE_DEDUP_WINDOW_MS
+            ) > 0
     }
 
     override fun getUsageLog(couponId: Long): Flow<List<UsageLog>> =

@@ -1,6 +1,9 @@
 package com.cupons.sms.ui.screens.settings
 
+import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cupons.sms.util.NotificationHelper
+import com.cupons.sms.util.NotificationStatus
 import com.cupons.sms.ui.theme.*
 import com.cupons.sms.util.ExportManager
 import java.text.SimpleDateFormat
@@ -44,6 +51,24 @@ fun SettingsScreen(
 ) {
     val uiState     by viewModel.uiState.collectAsStateWithLifecycle()
     val backupState by viewModel.backupState.collectAsStateWithLifecycle()
+    val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
+
+    // מצב אפקטיבי מתרענן בכל חזרה למסך — משקף שלילה/ביטול מאוחרים בהגדרות המערכת
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSystemStatus() }
+
+    // Android 13+: בקשת POST_NOTIFICATIONS בעת הפעלת מתג התראות
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.refreshSystemStatus() }
+    val requestNotificationPermissionIfNeeded = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            systemStatus.newCouponNotifications == NotificationStatus.PERMISSION_REQUIRED
+        ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { viewModel.refreshSystemStatus() }
     val context     = LocalContext.current
     val snackbarHost= remember { SnackbarHostState() }
 
@@ -130,13 +155,41 @@ fun SettingsScreen(
             // ─── סקשן התראות ───
             SettingsSection(title = "התראות", icon = Icons.Default.Notifications) {
 
-                // Toggle ON/OFF
+                // ─── התראות קופון חדש / ממתין (SMS + WhatsApp) ───
                 SettingsToggleRow(
-                    label   = "התראות פקיעת תוקף",
-                    subtitle= "קבלי push כאשר קופון עומד לפוג",
-                    checked = uiState.notificationsEnabled,
-                    onToggle= viewModel::setNotificationsEnabled
+                    label   = "התראות על קופון חדש",
+                    subtitle= "כשמתקבל קופון ב-SMS או ב-WhatsApp, כולל קופונים שממתינים לאישורך",
+                    checked = uiState.newCouponNotificationsEnabled,
+                    onToggle= { enabled ->
+                        viewModel.setNewCouponNotificationsEnabled(enabled)
+                        if (enabled) requestNotificationPermissionIfNeeded()
+                    }
                 )
+                if (uiState.newCouponNotificationsEnabled) {
+                    NotificationStatusNotice(
+                        status    = systemStatus.newCouponNotifications,
+                        channelId = NotificationHelper.CHANNEL_NEW
+                    )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                // ─── תזכורות תפוגה ───
+                SettingsToggleRow(
+                    label   = "תזכורות פקיעת תוקף",
+                    subtitle= "התראה כשקופון מאושר עומד לפוג",
+                    checked = uiState.notificationsEnabled,
+                    onToggle= { enabled ->
+                        viewModel.setNotificationsEnabled(enabled)
+                        if (enabled) requestNotificationPermissionIfNeeded()
+                    }
+                )
+                if (uiState.notificationsEnabled) {
+                    NotificationStatusNotice(
+                        status    = systemStatus.expiryNotifications,
+                        channelId = NotificationHelper.CHANNEL_EXPIRY
+                    )
+                }
 
                 if (uiState.notificationsEnabled) {
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
@@ -299,6 +352,43 @@ fun SettingsScreen(
                 }
             }
 
+            // ─── סקשן הרשאות SMS — מעקב נפרד לסריקה ולקליטה בזמן-אמת ───
+            SettingsSection(title = "הרשאות SMS", icon = Icons.Default.Sms) {
+                PermissionStatusRow(
+                    label   = "סריקת הודעות קיימות",
+                    granted = systemStatus.smsReadGranted
+                )
+                PermissionStatusRow(
+                    label   = "קליטת הודעות חדשות בזמן אמת",
+                    granted = systemStatus.smsReceiveGranted
+                )
+                if (!systemStatus.smsReadGranted || !systemStatus.smsReceiveGranted) {
+                    Text(
+                        text     = "אם הבקשה לא מופיעה — ההרשאה נחסמה. יש לאפשר אותה בהגדרות האפליקציה " +
+                            "(בהתקנה מחוץ לחנות ב-Android 13+ ייתכן שצריך קודם לאשר «הגדרות מוגבלות»).",
+                        color    = TextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        OutlinedButton(onClick = {
+                            smsPermissionLauncher.launch(
+                                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+                            )
+                        }) { Text("בקש הרשאות", fontSize = 13.sp) }
+                        TextButton(onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(Uri.fromParts("package", context.packageName, null))
+                            )
+                        }) { Text("הגדרות האפליקציה", fontSize = 13.sp) }
+                    }
+                }
+            }
+
             // ─── סקשן מילות מפתח ───
             SettingsSection(title = "מילות מפתח", icon = Icons.Default.Tune) {
                 SettingsActionRow(
@@ -321,11 +411,11 @@ fun SettingsScreen(
             SettingsSection(title = "WhatsApp", icon = Icons.AutoMirrored.Filled.Chat) {
                 SettingsToggleRow(
                     label    = "קריאת קופונים מ-WhatsApp",
-                    subtitle = "יזהה קופונים בהתראות WhatsApp אוטומטית",
+                    subtitle = "יזהה קופונים בהתראות WhatsApp ו-WhatsApp Business אוטומטית",
                     checked  = uiState.whatsappEnabled,
                     onToggle = { enabled ->
                         viewModel.setWhatsappEnabled(enabled)
-                        if (enabled) {
+                        if (enabled && !systemStatus.accessibilityServiceEnabled) {
                             context.startActivity(
                                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -333,7 +423,28 @@ fun SettingsScreen(
                         }
                     }
                 )
-                if (uiState.whatsappEnabled) {
+                // מצב אפקטיבי: המתג דלוק אבל שירות הנגישות כבוי → שום קופון לא ייקלט
+                if (uiState.whatsappEnabled && !systemStatus.accessibilityServiceEnabled) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = SecondaryAmber,
+                            modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "שירות הנגישות של Qponix כבוי — קופונים מ-WhatsApp לא ייקלטו",
+                            color = SecondaryAmber, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }) { Text("הפעל", fontSize = 12.sp) }
+                    }
+                }
+                if (uiState.whatsappEnabled && !systemStatus.accessibilityServiceEnabled) {
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     Column(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                         Text(
@@ -363,6 +474,63 @@ fun SettingsScreen(
 }
 
 // ─── רכיבי עזר ───
+
+/** שורת מצב התראות אפקטיבי — מוצגת רק כשהמתג דלוק אבל המערכת חוסמת */
+@Composable
+private fun NotificationStatusNotice(status: NotificationStatus, channelId: String) {
+    if (status == NotificationStatus.ENABLED) return
+    val context = LocalContext.current
+    val text = when (status) {
+        NotificationStatus.PERMISSION_REQUIRED -> "חסום: לא ניתנה הרשאה להצגת התראות"
+        NotificationStatus.APP_DISABLED        -> "חסום: ההתראות של Qponix כבויות בהגדרות המכשיר"
+        NotificationStatus.CHANNEL_DISABLED    -> "חסום: סוג ההתראה הזה כבוי בהגדרות המכשיר"
+        NotificationStatus.ENABLED             -> return
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+    ) {
+        Icon(Icons.Default.Warning, contentDescription = null, tint = SecondaryAmber,
+            modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = SecondaryAmber, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = {
+            val intent = if (status == NotificationStatus.CHANNEL_DISABLED) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+            } else {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+            context.startActivity(intent)
+        }) { Text("פתח הגדרות", fontSize = 12.sp) }
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(label: String, granted: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Icon(
+            if (granted) Icons.Default.CheckCircle else Icons.Default.Block,
+            contentDescription = null,
+            tint     = if (granted) PrimaryGreen else SecondaryAmber,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(
+            if (granted) "מאושר" else "לא מאושר",
+            color    = if (granted) PrimaryGreenLight else SecondaryAmber,
+            fontSize = 12.sp
+        )
+    }
+}
 
 @Composable
 private fun SettingsSection(

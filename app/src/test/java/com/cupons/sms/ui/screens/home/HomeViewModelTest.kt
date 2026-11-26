@@ -5,7 +5,13 @@ import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
+import com.cupons.sms.domain.usecase.ImportResult
+import com.cupons.sms.domain.usecase.ScanStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceUntilIdle
 import com.cupons.sms.testutil.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -91,5 +97,77 @@ class HomeViewModelTest {
         vm.enterMultiSelectMode(1L)
         vm.toggleSelection(1L) // מסיר את האחרון
         assertFalse(vm.uiState.value.isMultiSelectMode)
+    }
+
+    // ─── stage 3: scans ───
+
+    @Test
+    fun `repeated taps do not start overlapping scans`() = runTest {
+        val gate = CompletableDeferred<ImportResult>()
+        coEvery { importUseCase.invoke() } coAnswers { gate.await() }
+        val vm = buildVm(emptyList())
+
+        vm.importFromSms()
+        vm.importFromSms()
+        advanceUntilIdle()
+        gate.complete(ImportResult(0, emptyList()))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { importUseCase.invoke() }
+        assertFalse(vm.uiState.value.isImporting)
+    }
+
+    @Test
+    fun `scan result does not overwrite room-backed pending list`() = runTest {
+        val roomPending = listOf(coupon(9, "OLDPEND", null).copy(isPending = true))
+        every { repo.getNonArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getDeletedCoupons() } returns flowOf(emptyList())
+        every { repo.getPendingCoupons() } returns flowOf(roomPending)
+        every { prefs.notificationDaysBefore } returns flowOf(3)
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList())
+        val vm = HomeViewModel(repo, importUseCase, prefs)
+        advanceUntilIdle()
+
+        vm.importFromSms()
+        advanceUntilIdle()
+
+        assertEquals(listOf("OLDPEND"), vm.uiState.value.pendingCoupons.map { it.couponCode })
+    }
+
+    @Test
+    fun `failed and permission-denied scans are not reported as empty`() = runTest {
+        val vm = buildVm(emptyList())
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.FAILED)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("נכשלה"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.PERMISSION_DENIED)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("הרשאה"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(2, emptyList(), status = ScanStatus.PARTIAL)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("חלק"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.COMPLETE)
+        vm.importFromSms(); advanceUntilIdle()
+        assertEquals("אין הודעות SMS חדשות עם קופונים", vm.uiState.value.importMessage)
+    }
+
+    @Test
+    fun `scan can be cancelled`() = runTest {
+        val gate = CompletableDeferred<ImportResult>()
+        coEvery { importUseCase.invoke() } coAnswers { gate.await() }
+        val vm = buildVm(emptyList())
+        vm.importFromSms()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isImporting)
+
+        vm.cancelImport()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isImporting)
+        assertTrue(vm.uiState.value.importMessage!!.contains("בוטלה"))
     }
 }

@@ -59,8 +59,12 @@ Active tab for user confirmation/rejection. Confidence is clamped to `[0,1]`.
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).
 Soft delete — coupons are never physically deleted; `is_deleted = 1` moves them to "Deleted" tab.
 Cross-DAO writes (`updateBalance`, `markAsUsed`) run inside `db.withTransaction {}`.
-Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) whose
-`coupon_code` + `sender` already exists (guards against real-time vs inbox-scan double import).
+Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) when a coupon
+with the same `sender` + `coupon_code` (case-insensitive) was received within ±24h — including deleted
+ones — checked and inserted in one transaction (real-time vs inbox scan vs WhatsApp re-posts). Manual
+coupons are exempt; the same code re-sent outside the window is a distinct coupon.
+Real-time intake (SMS + WhatsApp) goes through `data/ingest/MessageIngestor` (parse → atomic insert →
+notification per `NewCouponNotificationPolicy`).
 
 ## Language & Locale
 All UI text is in **Hebrew**. RTL layout is enabled in `AndroidManifest.xml`.

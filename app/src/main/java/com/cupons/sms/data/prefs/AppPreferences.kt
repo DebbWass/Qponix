@@ -28,7 +28,9 @@ class AppPreferences @Inject constructor(
         private val LAST_SCAN_TIMESTAMP     = longPreferencesKey("last_scan_timestamp")
 
         // ─── הגדרות התראות ───
+        // notifications_enabled = תזכורות תפוגה (שם המפתח נשמר לתאימות עם התקנות קיימות)
         private val NOTIFICATIONS_ENABLED   = booleanPreferencesKey("notifications_enabled")
+        private val NEW_COUPON_NOTIFICATIONS= booleanPreferencesKey("new_coupon_notifications_enabled")
         private val NOTIFICATION_DAYS_BEFORE= intPreferencesKey("notification_days_before")
 
         // ─── הגדרות גיבוי ───
@@ -74,8 +76,17 @@ class AppPreferences @Inject constructor(
 
     // ─── הגדרות התראות ───
 
+    /** תזכורות תפוגה (ExpiryNotificationWorker) */
     val notificationsEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+
+    /** התראות "קופון חדש" / "ממתין לאישור" (SMS + WhatsApp) — מתג נפרד */
+    val newCouponNotificationsEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[NEW_COUPON_NOTIFICATIONS] ?: true }
+
+    suspend fun setNewCouponNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[NEW_COUPON_NOTIFICATIONS] = enabled }
+    }
 
     val notificationDaysBefore: Flow<Int> =
         context.dataStore.data.map { it[NOTIFICATION_DAYS_BEFORE] ?: 3 }

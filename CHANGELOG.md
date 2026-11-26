@@ -4,6 +4,24 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Fixed — Engineering review, stage 3: permissions, notifications & message intake (2026-11-26)
+- **Notifications work on fresh Android 13+ installs** — enabling a notification switch requests
+  `POST_NOTIFICATIONS`; settings show the effective state (permission / app / channel blocked) and refresh on resume.
+- **Two notification switches:** "new coupon" (SMS + WhatsApp) and "expiry reminders". Pending coupons notify
+  as "awaiting your approval" and get no expiry reminders. Lock-screen notifications hide the code.
+- **WhatsApp:** notification values are extracted inside `onAccessibilityEvent` (the event is not valid after
+  it returns); empty notifications ignored; WhatsApp Business gets its own readable sender. Settings warn when
+  the accessibility service is off.
+- **Shared real-time intake** (`MessageIngestor`) for SMS and WhatsApp.
+- **Atomic, windowed duplicate detection:** same sender + code (case-insensitive) within ±24h, including deleted
+  coupons, checked and inserted in one transaction. Codes re-sent later are kept as new coupons.
+- **SMS permissions tracked separately** (inbox scan vs real-time); settings show both. Scans distinguish
+  "nothing found" from "failed" / "partial" / "no permission".
+- **Scans run off the main thread**, cannot overlap, and can be cancelled (tap the scan button again). The scan
+  result no longer overwrites the Room-backed pending list (review §5 item, fixed here). Settings rescan parses
+  off the main thread.
+- 35 new/updated tests (total 213).
+
 ### Fixed — Engineering review, stage 2: backup, restore & privacy (2026-11-26)
 - **Atomic, repeatable restore.** The whole backup is validated (structure, types, relationships) before
   anything is written, then coupons and usage logs are restored in one transaction. A malformed last record

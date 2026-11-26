@@ -29,8 +29,8 @@ lint **0 errors, 47 warnings**.
 |---|---|---|
 | 1 | Balance, usage history, editing | ✅ COMPLETE (2026-11-26) — 158/158, lint 0/47, APK builds |
 | 2 | Backup, restore, privacy | ✅ COMPLETE (2026-11-26) — 178/178, lint 0/47, APK builds |
-| 3 | Permissions, notifications, ingestion | ⏳ NEXT — needs user decisions (see below) |
-| 4 | SMS parser accuracy | pending |
+| 3 | Permissions, notifications, ingestion | ✅ COMPLETE (2026-11-26) — 213/213, lint 0/47, APK builds |
+| 4 | SMS parser accuracy | ⏳ NEXT — needs user decisions (see below) |
 | 5 | Home, detail navigation, statistics | pending |
 | 6 | Room schema export + upgrade verification + final docs | pending |
 
@@ -48,6 +48,11 @@ lint **0 errors, 47 warnings**.
 - **D7 — System backup:** block everything — `allowBackup=false` + rules excluding all domains from cloud
   backup and device transfer. Device migration only via the manual file.
 - **D8 — Export disclosure:** dialog explaining contents + checkbox "include original message text" (default on).
+- **D9 — Notification controls:** two switches — "new coupon" (SMS + WhatsApp) and "expiry reminders".
+- **D10 — Pending coupons:** notify "awaiting your approval"; no expiry reminders until approved.
+- **D11 — Duplicates:** same sender + code (case-insensitive) within ±24h = same message; atomic check+insert.
+  (Implementation choice, reported to user: deleted coupons also count, so a deleted coupon does not reappear.)
+- **D12 — WhatsApp:** support both WhatsApp and WhatsApp Business.
 
 ### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
 - `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
@@ -94,24 +99,49 @@ lint **0 errors, 47 warnings**.
   **Updated old-behavior tests:** "v2 export declares version 2" → v3; "malformed json throws" → now
   returns an error (importer must never throw on bad input).
 
+### Stage 3 — Permissions, notifications, ingestion ✅ (2026-11-26)
+- `util/NotificationHelper`: `NotificationStatus` + `status(channel)`; `NewCouponNotificationPolicy`;
+  `notifyNewCoupon(…, NewCouponNotice, …)`; lock-screen public versions without the code.
+- `AppPreferences.newCouponNotificationsEnabled` (new key); `notifications_enabled` keeps meaning "expiry".
+- `CouponDao.getCouponsExpiringBefore` excludes pending. `CouponDao.countIntakeDuplicates` (±24h, NOCASE,
+  incl. deleted) replaces `countByCodeAndSender`; `CouponRepositoryImpl.insertCoupon` runs check+insert in
+  one transaction; `isIntakeDuplicate` shared with `ImportManager`.
+- New `data/ingest/MessageIngestor` (+ `IngestOutcome`) used by `SmsReceiver` and
+  `WhatsAppAccessibilityService`. New `data/whatsapp/WhatsAppNotificationExtractor` (sync extraction).
+- `SmsReader.readAll` is `suspend` (IO, cancellable) → `SmsScanResult`; `ImportFromSmsUseCase` →
+  `ScanStatus` + duplicates count. `HomeViewModel`: no overlapping scans, `cancelImport()`,
+  permission-denied callbacks, status messages, pending list from Room only. `HomeScreen`: separate
+  READ/RECEIVE handling, tap-to-cancel.
+- Settings: two notification switches + `POST_NOTIFICATIONS` request + status notices; "הרשאות SMS" section;
+  WhatsApp accessibility-off warning; `SystemAccess` (injectable) + `refreshSystemStatus()` on ON_RESUME.
+  Rescan parsing on an injected `@DefaultDispatcher` (new `di/DispatchersModule`).
+- Tests: new `MessageIngestorTest` (7), `IntakeDedupTest` (8), `SmsReaderTest` (2),
+  `WhatsAppNotificationExtractorTest` (6), `NotificationStatusTest` (4); `ImportFromSmsUseCaseTest` 3→5,
+  `HomeViewModelTest` 4→8, `SettingsViewModelTest` 4→6, `PrivacyTest` updated.
+
 ### Manual QA still required (cannot run in JVM suite)
 - Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
   is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
 - Stage 2: export on **API 28** and **API 34+** (Downloads + a cloud provider like Drive app as SAF target),
   cancel the picker, restore a v2 file from the old app version, restore the same file twice,
   `adb shell bmgr backupnow com.cupons.sms` should report the app as not eligible / no data.
+- Stage 3: clean install on **API 33+** → enable each switch → grant / deny / "don't ask again" → revoke in
+  system settings and return (status must update). SMS: grant only READ, only RECEIVE, none; verify the
+  **actual distribution route** (sideload vs store — SMS and accessibility can be "restricted settings").
+  WhatsApp + WhatsApp Business on a real device: coupon message, a second message in the same chat
+  (notification update → no duplicate), accessibility disabled. Real-time SMS + immediate inbox scan →
+  one coupon. Lock screen shows no code.
 
 ### Exact next step
-Stage 3 (permissions, notifications, message ingestion). Before coding, ask the user (in Hebrew):
-1. Notification controls: one switch for everything vs separate switches for "new coupon" and
-   "expiry reminders" (proposal: separate), and whether pending coupons notify (proposal: new-pending
-   notification says "awaiting approval"; no expiry reminders for pending).
-2. WhatsApp Business: keep supporting both packages? (check `accessibility_service_config.xml`).
-3. Cross-intake duplicate policy (proposal: keep content dedup code+sender for SMS/WhatsApp, make
-   check+insert atomic in one transaction, case-insensitive code match; manual entries exempt).
-Then: request `POST_NOTIFICATIONS` when enabling (API 33+) and reflect effective permission/channel state;
-WhatsApp callback extracts immutable values before async work; separate READ_SMS / RECEIVE_SMS state and
-distinguish empty vs failed scans; move ContentResolver/parsing to IO; prevent overlapping scans.
+Stage 4 (SMS parser accuracy). **Add parser regression tests first** (review requires it before changing
+pattern precedence). Before coding, ask the user (in Hebrew):
+1. Code casing (proposal: preserve original casing everywhere; match case-insensitively for dedup — already
+   done in stage 3; existing uppercased codes cannot be recovered and stay as is).
+2. Year-less dates `DD/MM` (proposal: keep current rule — next occurrence after receipt, 24h grace).
+3. Ambiguous amounts (proposal: several different amounts / currencies in one message → pending).
+Then fix: generic patterns capturing `https`/`worth`; credible code evidence for auto-import; ISO dates,
+issue-date vs expiry context, strict calendar validation; amount+currency parsed together from one token
+(`₪1,250`, `1.250,50`?); same parser used by the settings rescan.
 
 ---
 

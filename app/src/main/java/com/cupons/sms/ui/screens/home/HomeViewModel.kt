@@ -6,6 +6,10 @@ import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
+import com.cupons.sms.domain.usecase.ImportResult
+import com.cupons.sms.domain.usecase.ScanStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -212,31 +216,65 @@ class HomeViewModel @Inject constructor(
 
     // ─── SMS Import ───
 
+    private var importJob: Job? = null
+
+    /**
+     * סריקת Inbox. לחיצה חוזרת בזמן סריקה לא מתחילה סריקה נוספת (ראה [cancelImport]).
+     * רשימת הממתינים מגיעה רק מ-Room ([observePending]) — תוצאת הסריקה משמשת להודעה בלבד.
+     */
     fun importFromSms() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isImporting = true, importMessage = null) }
+        if (importJob?.isActive == true) return
+        _uiState.update { it.copy(isImporting = true, importMessage = null) }
+        importJob = viewModelScope.launch {
             try {
                 val result = importFromSmsUseCase()
-                val message = when {
-                    result.imported > 0 ->
-                        "נמצאו ${result.imported} קופונים חדשים ✓"
-                    result.pendingConfirmation.isNotEmpty() ->
-                        "נמצאו ${result.pendingConfirmation.size} פריטים שממתינים לאישורך"
-                    else ->
-                        "אין הודעות SMS חדשות עם קופונים"
-                }
                 _uiState.update {
-                    it.copy(
-                        isImporting    = false,
-                        importMessage  = message,
-                        pendingCoupons = result.pendingConfirmation
-                    )
+                    it.copy(isImporting = false, importMessage = scanMessage(result))
                 }
+            } catch (e: CancellationException) {
+                _uiState.update {
+                    it.copy(isImporting = false, importMessage = "הסריקה בוטלה — קופונים שכבר נשמרו נשארו")
+                }
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isImporting = false, importMessage = "שגיאה בייבוא: ${e.message}")
+                    it.copy(isImporting = false, importMessage = "הסריקה נכשלה — לא ניתן לקרוא את ההודעות")
                 }
             }
+        }
+    }
+
+    /** ביטול סריקה פעילה */
+    fun cancelImport() {
+        importJob?.cancel()
+    }
+
+    /** הרשאת READ_SMS נדחתה בבקשה */
+    fun onSmsPermissionDenied() {
+        _uiState.update { it.copy(importMessage = "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה") }
+    }
+
+    /** READ_SMS ניתנה אך RECEIVE_SMS לא — הסריקה עובדת, הקליטה בזמן-אמת כבויה */
+    fun onRealtimeSmsPermissionDenied() {
+        _uiState.update {
+            it.copy(importMessage = "קליטת SMS בזמן אמת כבויה (אין הרשאה) — ניתן להפעיל בהגדרות")
+        }
+    }
+
+    private fun scanMessage(result: ImportResult): String {
+        val found = when {
+            result.imported > 0 && result.pendingConfirmation.isNotEmpty() ->
+                "נמצאו ${result.imported} קופונים חדשים ו-${result.pendingConfirmation.size} ממתינים לאישורך"
+            result.imported > 0 -> "נמצאו ${result.imported} קופונים חדשים ✓"
+            result.pendingConfirmation.isNotEmpty() ->
+                "נמצאו ${result.pendingConfirmation.size} פריטים שממתינים לאישורך"
+            else -> null
+        }
+        return when (result.status) {
+            ScanStatus.PERMISSION_DENIED -> "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה"
+            ScanStatus.FAILED -> "הסריקה נכשלה — לא ניתן לקרוא את ההודעות"
+            ScanStatus.PARTIAL -> (found ?: "לא נמצאו קופונים חדשים") + " (חלק מההודעות לא נקראו)"
+            ScanStatus.COMPLETE -> found ?: "אין הודעות SMS חדשות עם קופונים"
         }
     }
 

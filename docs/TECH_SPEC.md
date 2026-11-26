@@ -12,6 +12,7 @@
 | 1.0 | 2026-04-09 | גרסה ראשונה |
 | 1.1 | 2026-04-09 | הוספת: settings, notifications, keywords, pending coupons, statistics, WhatsApp service |
 | 1.2 | 2026-04-16 | ניווט Swipe — HorizontalPager + AssistedInject per-page ViewModels |
+| 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 3: בקשת POST_NOTIFICATIONS + מצב אפקטיבי, שני מתגי התראות, מדיניות ממתינים, WhatsApp callback סינכרוני, MessageIngestor משותף, dedup אטומי ±24h, מצב READ/RECEIVE_SMS נפרד, סריקה על IO עם ביטול |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 2: גיבוי v3 דרך Document Picker, שחזור אטומי ואידמפוטנטי, הסרת Drive, חסימת Auto Backup/העברה, ניקוי לוגים רגישים |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית (`docs/ENGINEERING_REVIEW.md`) — שלב 1: עריכת יתרה+תוקף בטרנזקציה אחת (`editDetails`), מדיניות מצבים, רשומת "תיקון יתרה", שמירת אגורות, אימות קלט לפי שדה |
 | 1.3 | 2026-07-21 | סבב תיקונים ובדיקות: goAsync ב-SmsReceiver, dedup תוכן, טרנזקציות, גלגול שנה ב-parseDate, גיבוי v2 (MediaStore + usage_log), wiring של רשימה שחורה מותאמת, איחוד תאריכי תפוגה, KEEP ל-Worker, מיגרציה ל-version catalog, ו-111 בדיקות JVM |
@@ -253,6 +254,18 @@ ParsedSmsData object
 **גיבוי מערכת:** `android:allowBackup="false"`, `fullBackupContent=@xml/backup_rules` (Android ≤ 11) ו-`dataExtractionRules=@xml/data_extraction_rules` (Android 12+) מחריגים את כל הדומיינים גם מ-cloud-backup וגם מ-device-transfer. מעבר מכשיר — דרך הקובץ הידני בלבד. שליטת "גיבוי אוטומטי ל-Google Drive" הוסרה (לא מומשה; האפליקציה offline).
 
 **לוגים:** parser / SmsReceiver / SmsReader / WhatsApp / ImportFromSms / Import-Export כותבים קודי תוצאה ומספרים בלבד — ללא טקסט הודעה, שולח, מילת מפתח או קוד מימוש (גם ב-debug). חריגות נרשמות בשם המחלקה בלבד.
+
+---
+
+## 4c. הרשאות, התראות וקליטת הודעות (סקירה — שלב 3)
+
+**התראות** — שני מתגים: "התראות על קופון חדש" (`new_coupon_notifications_enabled`, SMS + WhatsApp) ו"תזכורות פקיעת תוקף" (`notifications_enabled`, ExpiryNotificationWorker). הפעלת מתג ב-Android 13+ מבקשת `POST_NOTIFICATIONS`. מסך ההגדרות מציג מצב אפקטיבי (`NotificationHelper.status`: הרשאה → התראות האפליקציה → ערוץ) ומתרענן ב-ON_RESUME, כולל קישור להגדרות המערכת. מדיניות (`NewCouponNotificationPolicy`): קופון רגיל → "קופון חדש!"; ממתין → "קופון ממתין לאישורך"; מתג כבוי → אין התראה. תזכורות תפוגה לא כוללות ממתינים (`is_pending = 0`). במסך נעול — גרסה ציבורית ללא קוד.
+
+**קליטה בזמן-אמת** — `data/ingest/MessageIngestor` משמש את SmsReceiver ואת WhatsAppAccessibilityService: פרסור → `insertCoupon` אטומי → התראה. WhatsApp: `WhatsAppNotificationExtractor` שולף את הטקסטים (BIG_TEXT / TEXT / TEXT_LINES / ticker), החבילה וזמן ההתראה **בתוך** `onAccessibilityEvent`; רק אז עבודה אסינכרונית. נתמכים `com.whatsapp` ("WhatsApp") ו-`com.whatsapp.w4b` ("WhatsApp Business"). מסך ההגדרות מזהיר כשהמתג דלוק אבל שירות הנגישות כבוי.
+
+**כפילויות** — `CouponDao.countIntakeDuplicates`: אותו שולח + קוד (`COLLATE NOCASE`) + `received_at` בחלון ±24h, כולל מחוקים; נבדק ומוכנס באותה טרנזקציה (`CouponRepositoryImpl.insertCoupon`). קוד זהה שנשלח שוב מחוץ לחלון = קופון נפרד. ידניים פטורים. אותו כלל משמש בשחזור גיבוי לרשומות חיות.
+
+**סריקת Inbox** — `SmsReader.readAll` (suspend, IO, `ensureActive` לביטול) מחזיר `SmsScanResult` (נסרקו/נכשלו/אין הרשאה); `ImportFromSmsUseCase` → `ScanStatus` (COMPLETE / PARTIAL / FAILED / PERMISSION_DENIED). HomeViewModel: אין סריקות חופפות, לחיצה בזמן סריקה מבטלת, הודעה מדויקת לכל סטטוס, רשימת הממתינים מ-Room בלבד. מסך ההגדרות מציג READ_SMS ו-RECEIVE_SMS בנפרד (כולל הסבר על "הגדרות מוגבלות" בהתקנה מחוץ לחנות).
 
 ---
 

@@ -8,8 +8,8 @@
 | --- | --- | --- | --- |
 | 1 | Balance, usage history, and editing | ✅ Done — 158/158 JVM tests, lint 0 errors | 2026-11-26 |
 | 2 | Backup, restore, and privacy | ✅ Done — 178/178 JVM tests, lint 0 errors | 2026-11-26 |
-| 3 | Permissions, notifications, and message ingestion | ⏳ Next | |
-| 4 | SMS parser accuracy | Pending | |
+| 3 | Permissions, notifications, and message ingestion | ✅ Done — 213/213 JVM tests, lint 0 errors | 2026-11-26 |
+| 4 | SMS parser accuracy | ⏳ Next | |
 | 5 | Home, detail navigation, and statistics | Pending | |
 | 6 | Room schema export, upgrade verification, docs | Pending | |
 

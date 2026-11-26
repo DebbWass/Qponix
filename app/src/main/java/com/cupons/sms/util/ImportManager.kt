@@ -8,6 +8,7 @@ import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.db.dao.UsageLogDao
 import com.cupons.sms.data.db.entity.CouponEntity
+import com.cupons.sms.data.repository.CouponRepositoryImpl
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -142,9 +143,11 @@ class ImportManager @Inject constructor(
         val smsId = c.smsId
         if (smsId != null) {
             if (couponDao.getBySmsId(smsId) != null) return true
-            // כלל ה-dedup של הקליטה (קוד+שולח בין קופונים לא-מחוקים) חל רק על רשומה חיה;
+            // כלל ה-dedup של הקליטה (קוד+שולח+±24h) חל רק על רשומה חיה מהגיבוי;
             // רשומה מחוקה מהגיבוי לא תידחה בגלל עותק פעיל שנקלט מחדש.
-            if (!c.isDeleted && couponDao.countByCodeAndSender(c.couponCode, c.sender) > 0) return true
+            if (!c.isDeleted &&
+                CouponRepositoryImpl.isIntakeDuplicate(couponDao, c.couponCode, c.sender, c.receivedAt)
+            ) return true
         }
         return couponDao.findIdByFingerprint(c.couponCode, c.sender, c.createdAt) != null
     }

@@ -92,17 +92,20 @@ interface CouponDao {
     suspend fun getAllSmsIds(): List<String>
 
     /**
-     * ספירת קופונים קיימים (לא-מחוקים) עם אותו קוד ואותו שולח —
-     * הגנה מפני כפילויות תוכן: אותה הודעה יכולה להגיע גם דרך
-     * SmsReceiver (sms_id סינתטי) וגם דרך סריקת ה-Inbox (sms_id של ה-Provider).
+     * זיהוי "אותה הודעה" בין מסלולי קליטה (סקירה הנדסית, שלב 3 — מדיניות מאושרת):
+     * אותו שולח + אותו קוד (ללא הבחנה באותיות גדולות/קטנות) + זמן קבלה בטווח [from, to]
+     * (חלון ±24 שעות). אותה הודעה מקבלת sms_id שונה בזמן-אמת (סינתטי) ובסריקת ה-Inbox
+     * (מזהה ה-Provider), ו-WhatsApp מעדכן את אותה התראה שוב ושוב.
+     * קוד זהה שנשלח שוב מחוץ לחלון — קופון נפרד.
+     * כולל קופונים שנמחקו: קופון שהמשתמש מחק/דחה לא "יחזור" בסריקה הבאה.
      */
     @Query("""
         SELECT COUNT(*) FROM coupons
-        WHERE coupon_code = :code
+        WHERE coupon_code = :code COLLATE NOCASE
           AND sender = :sender
-          AND is_deleted = 0
+          AND received_at BETWEEN :from AND :to
     """)
-    suspend fun countByCodeAndSender(code: String, sender: String): Int
+    suspend fun countIntakeDuplicates(code: String, sender: String, from: Long, to: Long): Int
 
     // ─── Write ───
 
@@ -196,6 +199,7 @@ interface CouponDao {
           AND is_used = 0
           AND is_archived = 0
           AND is_deleted = 0
+          AND is_pending = 0
     """)
     suspend fun getCouponsExpiringBefore(now: Long, deadline: Long): List<CouponEntity>
 
