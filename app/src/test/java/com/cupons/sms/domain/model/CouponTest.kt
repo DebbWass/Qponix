@@ -72,9 +72,10 @@ class CouponTest {
     }
 
     @Test
-    fun `formatAmount prefixes currency and drops decimals`() {
+    fun `formatAmount prefixes currency and keeps agorot`() {
+        // סקירה הנדסית שלב 1: אסור לעגל ₪499.60 ל-₪500 (התנהגות קודמת שגויה)
         assertEquals("₪500", coupon().formatAmount(500.0))
-        assertEquals("₪500", coupon().formatAmount(499.6))
+        assertEquals("₪499.60", coupon().formatAmount(499.6))
     }
 
     @Test

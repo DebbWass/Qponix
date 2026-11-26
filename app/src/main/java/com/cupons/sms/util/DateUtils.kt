@@ -15,6 +15,9 @@ import java.util.Locale
 object DateUtils {
 
     private const val DATE_PATTERN = "dd/MM/yyyy"
+    private val FULL_DATE = Regex("""^(\d{2})/(\d{2})/(\d{4})$""")
+    private const val MIN_YEAR = 2000
+    private const val MAX_YEAR = 2099
 
     /**
      * פרסור "DD/MM/YYYY" ל-Unix timestamp (ms) בסוף היום (23:59:59.999).
@@ -22,7 +25,10 @@ object DateUtils {
      */
     fun parseDateToEndOfDayMillis(dateStr: String): Long? {
         val trimmed = dateStr.trim()
-        if (trimmed.length < 10) return null
+        // התאמה מלאה בלבד — לא מקבלים "12/12/2026xyz" או שנה בת 5 ספרות
+        val match = FULL_DATE.matchEntire(trimmed) ?: return null
+        val year = match.groupValues[3].toInt()
+        if (year !in MIN_YEAR..MAX_YEAR) return null
         return try {
             val sdf = SimpleDateFormat(DATE_PATTERN, Locale.getDefault())
             sdf.isLenient = false

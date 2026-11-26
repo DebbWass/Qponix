@@ -10,7 +10,83 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort
+## Current effort — Engineering review remediation (started 2026-11-26)
+
+Source: `docs/ENGINEERING_REVIEW.md` (status table at its top). Work happens on branch
+`claude/cuponssms-code-review-10b684` (git worktree `.claude/worktrees/cuponssms-code-review-10b684`).
+One local commit per completed stage; no push/PR until the user asks.
+
+**Gating rule (unchanged):** a stage is complete only when `testDebugUnitTest` is fully green,
+`assembleDebug` succeeds, and lint has 0 errors. Never skip/disable failing tests. Tests that asserted the
+*old buggy behavior* may be updated to the new required behavior — always called out explicitly.
+
+### Baseline (2026-11-26)
+`assembleDebug` SUCCESS · `testDebugUnitTest` **116/116** (docs said 115; the multi-delete commit added one) ·
+lint **0 errors, 47 warnings**.
+
+### Stages
+| # | Review section | Status |
+|---|---|---|
+| 1 | Balance, usage history, editing | ✅ COMPLETE (2026-11-26) — 158/158, lint 0/47, APK builds |
+| 2 | Backup, restore, privacy | ⏳ NEXT — needs user decisions (see below) |
+| 3 | Permissions, notifications, ingestion | pending |
+| 4 | SMS parser accuracy | pending |
+| 5 | Home, detail navigation, statistics | pending |
+| 6 | Room schema export + upgrade verification + final docs | pending |
+
+### Decisions (approved by user, 2026-11-26)
+- **D1 — Balance increase** → "correction entry": `usage_log` row with `amount_used = 0`,
+  `balance_after = new`, auto note `תיקון יתרה +₪X` (+ user note). No schema change. Excluded from
+  savings totals and Top merchants.
+- **D2 — State policy (strict):** active / expired / pending → edit, mark used, delete.
+  used / archived → read-only + delete. deleted → read-only + Restore only. Enforced in UI + repository.
+- **D3 — Git:** local commit per stage, no push/PR until asked.
+- **D4 — Communication:** talk to the user in Hebrew.
+
+### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
+- `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
+  reads current row, enforces `canEdit`, writes `setExpiry` (field-specific, nullable) + `updateBalance`
+  + history entry. Returns `EditOutcome` (UPDATED / NO_CHANGE / NOT_ALLOWED / NOT_FOUND).
+  Delta is computed from the DB row (rounded to agorot via `domain/model/Money`).
+- Removed snapshot-based `updateCoupon` and `updateBalance(…, amountUsed, …)` from the interface;
+  added field-specific `updateNotes`; `markAsUsed` / `deleteCoupon` / `restoreCoupon` are guarded and
+  return `EditOutcome`.
+- `domain/model/Coupon.kt`: `CouponState`, `canEdit/canMarkUsed/canDelete/canRestore`, `ExpiryEdit`,
+  `EditOutcome`; `formatAmount` keeps agorot.
+- `util/InputParsing.kt`: Empty / Valid / Invalid for money and dates; expiry edit → Remove / Unchanged / Set.
+  `DateUtils.parseDateToEndOfDayMillis` now requires a full `DD/MM/YYYY` match and year 2000–2099.
+- `DetailViewModel`: `isSaving` guard (no double save), `editError` keeps the dialog open with the entered
+  values, `editCompletedCount` closes it on success, `restoreCoupon()`.
+- `DetailScreen`: actions follow the state policy (read-only banner, Restore button, delete icon hidden when
+  deleted); dialog keeps fractional values, field errors for amount/date, `rememberSaveable` inputs;
+  history shows "תיקון יתרה" for `amount_used = 0`. `DateInputField` gained `errorText`.
+- `AddCouponViewModel/Screen`: field errors for invalid amount/date, values kept + error on failed save.
+- `UsageLogDao.getTopMerchants` ignores `amount_used = 0`.
+- Tests: new `CouponEditTransactionTest` (18), `CouponStatePolicyTest` (7), `InputParsingTest` (7);
+  `DetailViewModelTest` 3→9, `AddCouponViewModelTest` 5→9; `CouponRepositoryImplTest` moved to
+  `editDetails`. **Updated old-behavior test:** `CouponTest.formatAmount…` asserted ₪499.6 → "₪500";
+  now asserts "₪499.60" (the rounding was the reported defect).
+- Existing data: legacy ₪0 history rows now render as "תיקון יתרה". No historical data repair performed.
+
+### Manual QA still required (cannot run in JVM suite)
+- Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
+  is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
+
+### Exact next step
+Stage 2 (backup / restore / privacy). Before coding, ask the user (in Hebrew) to approve:
+1. Restore identity + merge policy (proposal: `smsId` if present, else `couponCode + sender + createdAt`;
+   existing records are never overwritten — skip; single transaction; validate whole payload first).
+2. Export scope (proposal: include soft-deleted + pending coupons and all usage logs; exclude preferences).
+3. Android Auto Backup / device transfer (proposal: exclude the DB + prefs from cloud backup and D2D, or
+   `allowBackup=false`).
+4. Export disclosure (proposal: dialog listing contents — codes + original message text — before the
+   document picker).
+Then: SAF `ACTION_CREATE_DOCUMENT` export (drop `WRITE_EXTERNAL_STORAGE`), remove the Google Drive
+frequency UI, remove sensitive logging (parser / SmsReceiver / SmsReader / WhatsApp service).
+
+---
+
+## Previous effort — v1.3 hardening (2026-07-21, COMPLETE)
 
 A project-wide expert review + improvement + automated-testing effort is underway, following the approved plan at
 `C:\Users\Dorit\.claude\plans\project-wide-expert-review-improvement-drifting-stroustrup.md` (a copy of the audit + phases is summarized below).
@@ -118,12 +194,12 @@ All 7 fixes implemented; `assembleDebug` SUCCESS; `testDebugUnitTest` **32/32 pa
 ## Known issues / blockers
 - None blocking. Lint exits 1 (5 pre-existing errors) until Phase 2.
 
-## Exact next step
+## (v1.3) Next-step notes — superseded by the current effort above
 
 All planned phases are complete. If continuing, the remaining **optional** items (in priority order) are:
 1. Add `.github/workflows/android-ci.yml` running `testDebugUnitTest` + `lint` + `assembleDebug`.
 2. Add a release signing config (needs a keystore — user action).
-3. Optionally implement the automatic-backup Worker that consumes `backupFrequency`/`driveBackupEnabled`
+3. ~~Optionally implement the automatic-backup Worker~~ (superseded: the review requires removing the unsupported Drive control; network calls are forbidden) that consumes `backupFrequency`/`driveBackupEnabled`
    (currently inert prefs).
 4. Deferred cosmetic items in TECH_SPEC §10 (Color.kt names, i18n) — only if the team decides to.
 

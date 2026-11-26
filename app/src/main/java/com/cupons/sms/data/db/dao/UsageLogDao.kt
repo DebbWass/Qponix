@@ -44,12 +44,16 @@ interface UsageLogDao {
     """)
     suspend fun getMonthlyUsage(): List<MonthlyUsage>
 
-    /** מספר שימושים ייחודיים לפי merchant */
+    /**
+     * מספר שימושים ייחודיים לפי merchant.
+     * רשומות "תיקון יתרה" (amount_used = 0) אינן שימוש ולכן לא נספרות.
+     */
     @Query("""
         SELECT c.merchant_name as merchant, COUNT(ul.id) as usageCount
         FROM usage_log ul
         JOIN coupons c ON ul.coupon_id = c.id
         WHERE c.merchant_name IS NOT NULL
+          AND ul.amount_used > 0
         GROUP BY c.merchant_name
         ORDER BY usageCount DESC
         LIMIT 5

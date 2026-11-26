@@ -1,6 +1,6 @@
 # Qponix (CuponsSMS) — Technical Specification & Architecture
-**Version:** 1.3  
-**Updated:** 2026-07-21  
+**Version:** 1.4-dev  
+**Updated:** 2026-11-26  
 **Stack:** Kotlin · Jetpack Compose · Room · Hilt · MVVM · Coroutines/Flow
 
 ---
@@ -12,6 +12,7 @@
 | 1.0 | 2026-04-09 | גרסה ראשונה |
 | 1.1 | 2026-04-09 | הוספת: settings, notifications, keywords, pending coupons, statistics, WhatsApp service |
 | 1.2 | 2026-04-16 | ניווט Swipe — HorizontalPager + AssistedInject per-page ViewModels |
+| 1.4-dev | 2026-11-26 | סקירה הנדסית (`docs/ENGINEERING_REVIEW.md`) — שלב 1: עריכת יתרה+תוקף בטרנזקציה אחת (`editDetails`), מדיניות מצבים, רשומת "תיקון יתרה", שמירת אגורות, אימות קלט לפי שדה |
 | 1.3 | 2026-07-21 | סבב תיקונים ובדיקות: goAsync ב-SmsReceiver, dedup תוכן, טרנזקציות, גלגול שנה ב-parseDate, גיבוי v2 (MediaStore + usage_log), wiring של רשימה שחורה מותאמת, איחוד תאריכי תפוגה, KEEP ל-Worker, מיגרציה ל-version catalog, ו-111 בדיקות JVM |
 
 ---
@@ -154,6 +155,29 @@ app/src/main/java/com/cupons/sms/
 | `balance_after` | REAL NOT NULL | יתרה אחרי השימוש |
 | `used_at` | INTEGER NOT NULL | Unix timestamp ms |
 | `note` | TEXT NULLABLE | הערה אופציונלית |
+
+### 3.1 מדיניות מצבים ועריכת יתרה (סקירה — שלב 1)
+
+**מצבים ופעולות מותרות** (`Coupon.state` / `canEdit` / `canMarkUsed` / `canDelete` / `canRestore`), נאכפים גם במסך הפרטים וגם ב-`CouponRepositoryImpl` (מחזיר `EditOutcome.NOT_ALLOWED` ללא כתיבה):
+
+| מצב | עריכת יתרה/תוקף/הערות | מימוש | מחיקה | שחזור |
+|-----|------|------|------|------|
+| בתוקף / פג תוקף / ממתין | ✓ | ✓ | ✓ | — |
+| ממומש / ארכיון | — | — | ✓ | — |
+| נמחק | — | — | — | ✓ (חובה לפני כל פעולה אחרת) |
+
+**עריכה (`editDetails`)** — טרנזקציית Room אחת: קריאת השורה העדכנית → כתיבת תוקף (`setExpiry`, field-specific) → כתיבת יתרה (`updateBalance`) → רשומת היסטוריה. כישלון בכל שלב מבטל הכול. ההפרש מחושב מול ה-DB ולא מול snapshot של ה-UI.
+
+| שינוי יתרה | רשומת `usage_log` |
+|-----------|------|
+| ירידה (100→70) | `amount_used = 30`, `balance_after = 70`, הערת משתמש |
+| עלייה (70→100) | "רשומת תיקון": `amount_used = 0`, הערה `תיקון יתרה +₪30` (+ הערת משתמש). לא נספרת בחיסכון ולא ב-Top merchants |
+| ללא שינוי (ברמת אגורה) | אין רשומה |
+| יתרה לא ידועה קודם (null) | קביעת יתרה ראשונית, ללא רשומה |
+
+סכומים מעוגלים לאגורות (`domain/model/Money`); התצוגה שומרת שברים (₪99.95). שדה התוקף בדיאלוג: ריק = הסרה מכוונת, זהה = ללא שינוי, קלט לא תקין = שגיאת שדה (`util/InputParsing`).
+
+> **נתונים קיימים:** רשומות ₪0 ישנות (נוצרו בעבר גם בשמירה ללא שינוי) יוצגו כ"תיקון יתרה". לא בוצע תיקון נתונים היסטורי.
 
 ---
 

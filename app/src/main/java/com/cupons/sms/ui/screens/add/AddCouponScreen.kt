@@ -165,13 +165,15 @@ fun AddCouponScreen(
                         placeholder   = "0.00",
                         icon          = Icons.Default.AttachMoney,
                         keyboardType  = KeyboardType.Decimal,
-                        modifier      = Modifier.weight(1f)
+                        modifier      = Modifier.weight(1f),
+                        errorText     = viewModel.amountError
                     )
                     DateInputField(
                         value         = viewModel.expiryDate,
                         onValueChange = viewModel::onExpiryDateChange,
                         label         = "תאריך תפוגה",
                         modifier      = Modifier.weight(1f),
+                        errorText     = viewModel.expiryError,
                         colors        = couponFieldColors()
                     )
                 }
@@ -191,6 +193,11 @@ fun AddCouponScreen(
                     maxLines      = 4,
                     shape         = RoundedCornerShape(14.dp)
                 )
+            }
+
+            // ─── שגיאת שמירה (הערכים שהוזנו נשמרים בטופס) ───
+            viewModel.saveError?.let { msg ->
+                Text(msg, color = ErrorRed, style = MaterialTheme.typography.bodyMedium)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -282,7 +289,8 @@ private fun FormField(
     placeholder: String,
     icon: ImageVector,
     keyboardType: KeyboardType = KeyboardType.Text,
-    modifier: Modifier = Modifier.fillMaxWidth()
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    errorText: String? = null
 ) {
     OutlinedTextField(
         value         = value,
@@ -293,6 +301,8 @@ private fun FormField(
         leadingIcon   = { Icon(icon, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(20.dp)) },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
         singleLine    = true,
+        isError       = errorText != null,
+        supportingText = errorText?.let { msg -> { Text(msg, color = ErrorRed) } },
         shape         = RoundedCornerShape(14.dp)
     )
 }

@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**111 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**158 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -26,18 +26,21 @@
 
 | חבילה | סוג | מכסה |
 |-------|-----|------|
-| `data/sms/SmsParserTest` (32) | JUnit | זיהוי קוד, blacklist, סכומים, confidence, גלגול שנה, מילות מפתח/רשימה שחורה מותאמות, הצמדת confidence, `extractExpiryOnly` |
+| `data/sms/SmsParserTest` (36) | JUnit | זיהוי קוד, blacklist, סכומים, confidence, גלגול שנה, מילות מפתח/רשימה שחורה מותאמות, הצמדת confidence, `extractExpiryOnly` |
 | `util/DateUtilsTest` (7) | JUnit | פרסור לסוף היום, שני פורמטים, קלט לא תקין, פרמוט |
-| `domain/model/CouponTest` (12) | JUnit | `isExpired` / `displayBalance` / `hasAmount` / `formatAmount` |
-| `data/repository/CouponRepositoryImplTest` (11) | Robolectric + Room | dedup תוכן, טרנזקציית `updateBalance`, `markAsUsed` + אידמפוטנטיות, מיפוי, מחיקה רכה |
+| `domain/model/CouponTest` (12) | JUnit | `isExpired` / `displayBalance` / `hasAmount` / `formatAmount` (שומר אגורות) |
+| `data/repository/CouponRepositoryImplTest` (12) | Robolectric + Room | dedup תוכן, טרנזקציית `editDetails`, `markAsUsed` + אידמפוטנטיות, מיפוי, מחיקה רכה |
+| `data/repository/CouponEditTransactionTest` (18) | Robolectric + Room | סקירה שלב 1: יתרה+תוקף אטומיים, rollback בכישלון, שמירת אגורות, ללא רשומת ₪0, רשומת תיקון, עריכות חופפות/חוזרות, הסרת תוקף, מדיניות מצבים (ממומש/נמחק) בגבול הכתיבה |
+| `domain/model/CouponStatePolicyTest` (7) | JUnit | מצבי קופון ופעולות מותרות, פורמט כסף (`Money`) |
+| `util/InputParsingTest` (7) | JUnit | סכום/תאריך: ריק מול תקין מול לא-תקין, 31/04, 29/02, תוקף Remove/Unchanged/Set |
 | `data/db/UsageLogDaoTest` (5) | Robolectric + Room | אגרגציות, FK CASCADE |
 | `data/db/MigrationTest` (4) | Robolectric | סכימת v1 ידנית → מיגרציה 1→2→3 + שרידות נתונים |
 | `data/prefs/AppPreferencesTest` (8) | Robolectric + DataStore | הוספה/הסרה אטומית, ניקוי פסיקים, IDs שנדחו, ברירות מחדל |
 | `util/BackupRoundTripTest` (7) | Robolectric + Room | round-trip v2 + מיפוי יומן, תאימות v1, JSON פגום, דילוג כפילויות |
 | `domain/usecase/ImportFromSmsUseCaseTest` (3) | MockK + Room | פיצול auto/pending, אידמפוטנטיות, שמירת pending |
 | `ui/screens/home/HomeViewModelTest` (4) | MockK + Turbine | פיצול active/expired, dedup, מצב בחירה מרובה |
-| `ui/screens/detail/DetailViewModelTest` (3) | MockK | טעינה / `notFound` / מחיקה |
-| `ui/screens/add/AddCouponViewModelTest` (5) | MockK | ולידציה, תפוגה סוף-יום, שמירה, איפוס `isSaved` |
+| `ui/screens/detail/DetailViewModelTest` (9) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
+| `ui/screens/add/AddCouponViewModelTest` (9) | MockK | ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
 | `ui/screens/settings/SettingsViewModelTest` (2) | MockK | הפרדת `isBackingUp` / `isRescanning` |
 | `ui/screens/settings/KeywordsViewModelTest` (3) | MockK + Turbine | שיקוף מצב, האצלה לעדכונים אטומיים |
 | `ui/screens/statistics/StatisticsViewModelTest` (2) | MockK | אגרגציה, בטיחות אפס-נתונים |

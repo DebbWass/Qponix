@@ -22,6 +22,7 @@ import java.util.*
  * @param onValueChange  קולבק כשהערך משתנה
  * @param label          תווית לשדה
  * @param modifier       Modifier חיצוני
+ * @param errorText      שגיאת שדה (null = תקין) — מוצגת מתחת לשדה
  * @param colors         צבעי OutlinedTextField (אופציונלי)
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,6 +32,7 @@ fun DateInputField(
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier.fillMaxWidth(),
+    errorText: String? = null,
     colors: TextFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor   = PrimaryGreen,
         unfocusedBorderColor = PrimaryGreen.copy(alpha = 0.4f),
@@ -120,6 +122,8 @@ fun DateInputField(
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine      = true,
+        isError         = errorText != null,
+        supportingText  = errorText?.let { msg -> { Text(msg) } },
         modifier        = modifier,
         colors          = colors
     )

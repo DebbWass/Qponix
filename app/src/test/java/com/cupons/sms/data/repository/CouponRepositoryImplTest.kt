@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.ExpiryEdit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -18,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Integration tests for CouponRepositoryImpl על גבי in-memory Room (Robolectric).
- * מכסה: dedup ב-insert, טרנזקציית updateBalance, markAsUsed + usage_log ואידמפוטנטיות.
+ * מכסה: dedup ב-insert, טרנזקציית editDetails, markAsUsed + usage_log ואידמפוטנטיות.
  */
 @RunWith(RobolectricTestRunner::class)
 class CouponRepositoryImplTest {
@@ -84,12 +85,12 @@ class CouponRepositoryImplTest {
         assertEquals(-1L, repo.insertCoupon(smsCoupon("X1234", "S", "S_1000")))
     }
 
-    // ─── updateBalance transaction (fix 1.3) ───
+    // ─── editDetails transaction (fix 1.3 → review stage 1) ───
 
     @Test
-    fun `updateBalance updates balance and writes usage log`() = runTest {
+    fun `editDetails updates balance and writes usage log`() = runTest {
         val id = repo.insertCoupon(smsCoupon("BAL1", "S", "S_1"))
-        repo.updateBalance(id, newBalance = 40.0, amountUsed = 60.0, note = "קניה")
+        repo.editDetails(id, newBalance = 40.0, expiry = ExpiryEdit.Unchanged, note = "קניה")
 
         val coupon = repo.getCouponById(id)
         assertEquals(40.0, coupon!!.remainingBalance!!, 0.001)

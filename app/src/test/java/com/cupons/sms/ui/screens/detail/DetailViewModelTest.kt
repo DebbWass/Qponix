@@ -1,9 +1,12 @@
 package com.cupons.sms.ui.screens.detail
 
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.EditOutcome
+import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,11 +63,106 @@ class DetailViewModelTest {
     @Test
     fun `deleteCoupon flips isDeleted`() = runTest {
         coEvery { repo.getCouponById(1) } returns Coupon(id = 1, sender = "S", couponCode = "C", receivedAt = 0L)
+        coEvery { repo.deleteCoupon(1) } returns EditOutcome.UPDATED
         val vm = vmFor(1)
         advanceUntilIdle()
 
         vm.deleteCoupon()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isDeleted)
+    }
+
+    // ─── stage 1: save flow ───
+
+    private val live = Coupon(id = 1, sender = "S", couponCode = "C", receivedAt = 0L,
+        originalAmount = 100.0, remainingBalance = 100.0)
+
+    @Test
+    fun `successful edit delegates one atomic call and completes the dialog`() = runTest {
+        coEvery { repo.getCouponById(1) } returns live
+        coEvery { repo.editDetails(1, 70.0, ExpiryEdit.Remove, "n") } returns EditOutcome.UPDATED
+        val vm = vmFor(1)
+        advanceUntilIdle()
+
+        vm.updateDetailsAndBalance(70.0, "n", ExpiryEdit.Remove)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repo.editDetails(1, 70.0, ExpiryEdit.Remove, "n") }
+        val st = vm.uiState.value
+        assertEquals(1, st.editCompletedCount)
+        assertFalse(st.isSaving)
+        assertNull(st.editError)
+    }
+
+    @Test
+    fun `rapid double confirmation saves only once`() = runTest {
+        coEvery { repo.getCouponById(1) } returns live
+        coEvery { repo.editDetails(any(), any(), any(), any()) } returns EditOutcome.UPDATED
+        val vm = vmFor(1)
+        advanceUntilIdle()
+
+        vm.updateDetailsAndBalance(70.0, null, ExpiryEdit.Unchanged)
+        vm.updateDetailsAndBalance(70.0, null, ExpiryEdit.Unchanged)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repo.editDetails(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `failed save keeps dialog open with an error`() = runTest {
+        coEvery { repo.getCouponById(1) } returns live
+        coEvery { repo.editDetails(any(), any(), any(), any()) } throws IllegalStateException("db")
+        val vm = vmFor(1)
+        advanceUntilIdle()
+
+        vm.updateDetailsAndBalance(70.0, null, ExpiryEdit.Unchanged)
+        advanceUntilIdle()
+
+        val st = vm.uiState.value
+        assertEquals(0, st.editCompletedCount)
+        assertFalse(st.isSaving)
+        assertTrue(st.editError != null)
+    }
+
+    @Test
+    fun `not allowed edit reports error and does not complete`() = runTest {
+        coEvery { repo.getCouponById(1) } returns live.copy(isUsed = true)
+        coEvery { repo.editDetails(any(), any(), any(), any()) } returns EditOutcome.NOT_ALLOWED
+        val vm = vmFor(1)
+        advanceUntilIdle()
+
+        vm.updateDetailsAndBalance(70.0, null, ExpiryEdit.Unchanged)
+        advanceUntilIdle()
+
+        assertEquals(0, vm.uiState.value.editCompletedCount)
+        assertTrue(vm.uiState.value.editError != null)
+    }
+
+    @Test
+    fun `restore reloads coupon and stays on the page`() = runTest {
+        coEvery { repo.getCouponById(1) } returnsMany listOf(live.copy(isDeleted = true), live)
+        coEvery { repo.restoreCoupon(1) } returns EditOutcome.UPDATED
+        val vm = vmFor(1)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.coupon!!.isDeleted)
+
+        vm.restoreCoupon()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.coupon!!.isDeleted)
+        assertFalse(vm.uiState.value.isDeleted)
+    }
+
+    @Test
+    fun `mark used on already used coupon does not navigate away`() = runTest {
+        coEvery { repo.getCouponById(1) } returns live.copy(isUsed = true)
+        coEvery { repo.markAsUsed(1) } returns EditOutcome.NOT_ALLOWED
+        val vm = vmFor(1)
+        advanceUntilIdle()
+
+        vm.markAsUsed()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isMarkedUsed)
     }
 }

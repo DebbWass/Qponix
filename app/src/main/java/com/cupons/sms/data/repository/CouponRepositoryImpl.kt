@@ -7,6 +7,9 @@ import com.cupons.sms.data.db.dao.UsageLogDao
 import com.cupons.sms.data.db.entity.UsageLogEntity
 import com.cupons.sms.data.db.entity.toEntity
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.EditOutcome
+import com.cupons.sms.domain.model.ExpiryEdit
+import com.cupons.sms.domain.model.Money
 import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.domain.repository.CouponRepository
 import kotlinx.coroutines.flow.Flow
@@ -73,73 +76,147 @@ class CouponRepositoryImpl @Inject constructor(
         return couponDao.insert(coupon.toEntity())
     }
 
-    override suspend fun updateCoupon(coupon: Coupon) =
-        couponDao.update(coupon.toEntity())
-
     /**
-     * עדכון יתרה — מעדכן את שדה ה-balance ומוסיף רשומה ל-usage_log.
-     * שתי הפעולות בטרנזקציה אחת: או ששתיהן מצליחות או ששתיהן מתבטלות
-     * (מונע חוסר-סנכרון בין היתרה ליומן השימוש בקריסה).
+     * עריכת יתרה + תוקף בטרנזקציה אחת.
+     *
+     * מדיניות היסטוריה (מאושרת):
+     *  - ירידה ביתרה  → רשומת שימוש: amountUsed = ההפרש, balanceAfter = היתרה החדשה.
+     *  - עלייה ביתרה  → "רשומת תיקון": amountUsed = 0 (לא נספרת כחיסכון), הערה אוטומטית
+     *                    "תיקון יתרה +₪X" (+ הערת המשתמש אם יש).
+     *  - ללא שינוי     → אין רשומה (גם לא ₪0).
+     *  - יתרה לא ידועה קודם (null) → קביעת יתרה ראשונית, ללא רשומת היסטוריה.
+     *
+     * ההפרש מחושב מול השורה העדכנית שנקראת בתוך הטרנזקציה — כך עריכות חופפות
+     * או לחיצות מהירות לא מחשבות "שימוש" מ-snapshot ישן.
      */
-    override suspend fun updateBalance(
+    override suspend fun editDetails(
         couponId: Long,
-        newBalance: Double,
-        amountUsed: Double,
+        newBalance: Double?,
+        expiry: ExpiryEdit,
         note: String?
-    ) {
-        db.withTransaction {
-            couponDao.updateBalance(couponId, newBalance)
-            usageLogDao.insert(
-                UsageLogEntity(
-                    couponId     = couponId,
-                    amountUsed   = amountUsed,
-                    balanceAfter = newBalance,
-                    note         = note
-                )
-            )
+    ): EditOutcome = db.withTransaction {
+        val entity = couponDao.getById(couponId) ?: return@withTransaction EditOutcome.NOT_FOUND
+        val current = entity.toDomain()
+        if (!current.canEdit) return@withTransaction EditOutcome.NOT_ALLOWED
+
+        var changed = false
+
+        // ─── תוקף ───
+        val targetExpiry: Long? = when (expiry) {
+            ExpiryEdit.Unchanged -> current.expiresAt
+            ExpiryEdit.Remove    -> null
+            is ExpiryEdit.Set    -> expiry.millis
         }
+        if (targetExpiry != current.expiresAt) {
+            couponDao.setExpiry(couponId, targetExpiry)
+            changed = true
+        }
+
+        // ─── יתרה + היסטוריה ───
+        if (newBalance != null) {
+            require(newBalance >= 0.0 && !newBalance.isNaN() && !newBalance.isInfinite()) {
+                "invalid balance"
+            }
+            val target = Money.round(newBalance)
+            val before = current.remainingBalance ?: current.originalAmount
+            if (before == null || !Money.same(before, target)) {
+                couponDao.updateBalance(couponId, target)
+                changed = true
+                if (before != null) {
+                    val delta = Money.round(before - target)
+                    val userNote = note?.trim()?.ifBlank { null }
+                    val log = if (delta > 0.0) {
+                        UsageLogEntity(
+                            couponId     = couponId,
+                            amountUsed   = delta,
+                            balanceAfter = target,
+                            note         = userNote
+                        )
+                    } else {
+                        val correction = "$CORRECTION_PREFIX +${current.currency}${Money.format(-delta)}"
+                        UsageLogEntity(
+                            couponId     = couponId,
+                            amountUsed   = 0.0,
+                            balanceAfter = target,
+                            note         = if (userNote == null) correction else "$correction — $userNote"
+                        )
+                    }
+                    usageLogDao.insert(log)
+                }
+            }
+        }
+
+        if (changed) EditOutcome.UPDATED else EditOutcome.NO_CHANGE
     }
+
+    override suspend fun updateNotes(couponId: Long, notes: String?): EditOutcome =
+        db.withTransaction {
+            val entity = couponDao.getById(couponId) ?: return@withTransaction EditOutcome.NOT_FOUND
+            if (!entity.toDomain().canEdit) return@withTransaction EditOutcome.NOT_ALLOWED
+            val normalized = notes?.trim()?.ifBlank { null }
+            if (normalized == entity.notes) return@withTransaction EditOutcome.NO_CHANGE
+            couponDao.updateNotes(couponId, normalized)
+            EditOutcome.UPDATED
+        }
 
     /**
      * סימון קופון כממומש — מאפס יתרה ורושם רשומת usage_log על היתרה שנוצלה,
      * כדי שסטטיסטיקת ה"נחסך" לא תחסיר קופונים שנסגרו כאן.
-     * אידמפוטנטי: קריאה שנייה (יתרה כבר 0) לא תוסיף רשומה נוספת.
+     * מותר רק לקופון "חי": קופון ממומש/נמחק → NOT_ALLOWED וללא כתיבה,
+     * כך שמימוש חוזר לא משנה יתרה או היסטוריה.
      */
-    override suspend fun markAsUsed(couponId: Long) {
+    override suspend fun markAsUsed(couponId: Long): EditOutcome =
         db.withTransaction {
-            val coupon = couponDao.getById(couponId)
-            val remaining = coupon?.remainingBalance
+            val entity = couponDao.getById(couponId) ?: return@withTransaction EditOutcome.NOT_FOUND
+            val coupon = entity.toDomain()
+            if (!coupon.canMarkUsed) return@withTransaction EditOutcome.NOT_ALLOWED
+            val remaining = coupon.remainingBalance
             if (remaining != null && remaining > 0.0) {
                 usageLogDao.insert(
                     UsageLogEntity(
                         couponId     = couponId,
-                        amountUsed   = remaining,
+                        amountUsed   = Money.round(remaining),
                         balanceAfter = 0.0,
                         note         = null
                     )
                 )
             }
             couponDao.markAsUsed(couponId)
+            EditOutcome.UPDATED
         }
-    }
 
     /** מחיקה רכה — הקופון יעבור לטאב "נמחקו" */
-    override suspend fun deleteCoupon(couponId: Long) =
-        couponDao.softDelete(couponId)
+    override suspend fun deleteCoupon(couponId: Long): EditOutcome =
+        db.withTransaction {
+            val entity = couponDao.getById(couponId) ?: return@withTransaction EditOutcome.NOT_FOUND
+            if (!entity.toDomain().canDelete) return@withTransaction EditOutcome.NOT_ALLOWED
+            couponDao.softDelete(couponId)
+            EditOutcome.UPDATED
+        }
 
     /** מחיקה רכה של מספר קופונים בפעולה אטומית אחת */
     override suspend fun deleteMultipleCoupons(ids: List<Long>) =
         couponDao.softDeleteMultiple(ids)
 
-    /** שחזור קופון שנמחק */
-    override suspend fun restoreCoupon(couponId: Long) =
-        couponDao.restoreCoupon(couponId)
+    /** שחזור קופון שנמחק — רק קופון שנמחק ניתן לשחזור */
+    override suspend fun restoreCoupon(couponId: Long): EditOutcome =
+        db.withTransaction {
+            val entity = couponDao.getById(couponId) ?: return@withTransaction EditOutcome.NOT_FOUND
+            if (!entity.toDomain().canRestore) return@withTransaction EditOutcome.NOT_ALLOWED
+            couponDao.restoreCoupon(couponId)
+            EditOutcome.UPDATED
+        }
 
     /** אישור קופון ממתין */
     override suspend fun approvePendingCoupon(couponId: Long) =
         couponDao.approvePending(couponId)
 
     // ─── Usage Log ───
+
+    companion object {
+        /** קידומת הערה לרשומת "תיקון יתרה" (amountUsed = 0) */
+        const val CORRECTION_PREFIX = "תיקון יתרה"
+    }
 
     override fun getUsageLog(couponId: Long): Flow<List<UsageLog>> =
         usageLogDao.observeLogForCoupon(couponId).map { entities ->

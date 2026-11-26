@@ -3,12 +3,15 @@ package com.cupons.sms.ui.screens.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.EditOutcome
+import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.domain.repository.CouponRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -17,6 +20,9 @@ import kotlinx.coroutines.launch
  *
  * משתמש ב-AssistedInject כדי לאפשר יצירת ViewModel נפרד לכל עמוד ב-HorizontalPager.
  * ה-couponId מוזרק ישירות ולא דרך SavedStateHandle.
+ *
+ * כל הכתיבות עוברות דרך פעולות ממוקדות ב-Repository (טרנזקציה + אכיפת מדיניות מצבים);
+ * ה-ViewModel לא כותב שורת קופון מלאה מ-snapshot.
  */
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
@@ -38,15 +44,17 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     private fun loadCoupon() {
-        viewModelScope.launch {
-            val coupon = repository.getCouponById(couponId)
-            _uiState.update {
-                it.copy(
-                    coupon    = coupon,
-                    isLoading = false,
-                    notFound  = coupon == null
-                )
-            }
+        viewModelScope.launch { reloadCoupon() }
+    }
+
+    private suspend fun reloadCoupon() {
+        val coupon = repository.getCouponById(couponId)
+        _uiState.update {
+            it.copy(
+                coupon    = coupon,
+                isLoading = false,
+                notFound  = coupon == null
+            )
         }
     }
 
@@ -59,58 +67,126 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     /**
-     * עדכון יתרה + תאריך תפוגה בפעולה אחת.
+     * עדכון יתרה + תאריך תפוגה בפעולה אטומית אחת.
      *
-     * @param newBalance  היתרה החדשה
+     * @param newBalance  היתרה החדשה, או null אם לא ידועה/לא שונתה
      * @param note        הערה אופציונלית (תישמר בלוג השימוש)
-     * @param newExpiry   תאריך תפוגה חדש (Unix ms), או null להסרה
+     * @param expiry      שינוי התוקף (Unchanged / Remove / Set)
+     *
+     * לחיצה חוזרת בזמן שמירה מתעלמת (isSaving). בכישלון — editError מוצג והדיאלוג
+     * נשאר פתוח עם הערכים שהוזנו; בהצלחה — editCompletedCount עולה והמסך סוגר את הדיאלוג.
      */
-    fun updateDetailsAndBalance(newBalance: Double, note: String? = null, newExpiry: Long?) {
+    fun updateDetailsAndBalance(newBalance: Double?, note: String? = null, expiry: ExpiryEdit) {
+        if (_uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true, editError = null) }
         viewModelScope.launch {
-            val current = _uiState.value.coupon ?: return@launch
-            val amountUsed = (current.remainingBalance ?: current.originalAmount ?: 0.0) - newBalance
-
-            repository.updateBalance(
-                couponId   = couponId,
-                newBalance = newBalance,
-                amountUsed = maxOf(amountUsed, 0.0),
-                note       = note
-            )
-
-            if (newExpiry != current.expiresAt) {
-                repository.updateCoupon(current.copy(expiresAt = newExpiry))
+            val outcome = try {
+                repository.editDetails(couponId, newBalance, expiry, note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             }
+            reloadCoupon()
+            val updated = _uiState.value.coupon
+            _uiState.update {
+                when (outcome) {
+                    EditOutcome.UPDATED -> it.copy(
+                        isSaving           = false,
+                        editCompletedCount = it.editCompletedCount + 1,
+                        successMessage     = buildSuccessMessage(updated)
+                    )
+                    EditOutcome.NO_CHANGE -> it.copy(
+                        isSaving           = false,
+                        editCompletedCount = it.editCompletedCount + 1,
+                        successMessage     = "לא בוצע שינוי"
+                    )
+                    EditOutcome.NOT_ALLOWED -> it.copy(
+                        isSaving  = false,
+                        editError = "לא ניתן לערוך קופון ממומש או מחוק"
+                    )
+                    EditOutcome.NOT_FOUND -> it.copy(
+                        isSaving  = false,
+                        editError = "הקופון לא נמצא"
+                    )
+                    null -> it.copy(
+                        isSaving  = false,
+                        editError = "השמירה נכשלה — לא בוצע שינוי. נסה שוב."
+                    )
+                }
+            }
+        }
+    }
 
-            loadCoupon()
-            _uiState.update { it.copy(successMessage = "הפרטים עודכנו — יתרה: ${current.formatAmount(newBalance)}") }
+    private fun buildSuccessMessage(coupon: Coupon?): String {
+        val balance = coupon?.displayBalance
+        return if (coupon != null && balance != null) {
+            "הפרטים עודכנו — יתרה: ${coupon.formatAmount(balance)}"
+        } else {
+            "הפרטים עודכנו"
         }
     }
 
     fun markAsUsed() {
         viewModelScope.launch {
-            repository.markAsUsed(couponId)
-            _uiState.update { it.copy(isMarkedUsed = true) }
+            when (runCatchingNonCancel { repository.markAsUsed(couponId) }) {
+                EditOutcome.UPDATED -> _uiState.update { it.copy(isMarkedUsed = true) }
+                EditOutcome.NOT_ALLOWED -> {
+                    reloadCoupon()
+                    _uiState.update { it.copy(successMessage = "הקופון כבר מומש או נמחק") }
+                }
+                else -> _uiState.update { it.copy(successMessage = "הפעולה נכשלה") }
+            }
         }
     }
 
     fun deleteCoupon() {
         viewModelScope.launch {
-            repository.deleteCoupon(couponId)
-            _uiState.update { it.copy(isDeleted = true) }
+            when (runCatchingNonCancel { repository.deleteCoupon(couponId) }) {
+                EditOutcome.UPDATED -> _uiState.update { it.copy(isDeleted = true) }
+                EditOutcome.NOT_ALLOWED -> reloadCoupon()
+                else -> _uiState.update { it.copy(successMessage = "המחיקה נכשלה") }
+            }
+        }
+    }
+
+    /** שחזור קופון שנמחק — נשאר במסך ומציג את הקופון המשוחזר. */
+    fun restoreCoupon() {
+        viewModelScope.launch {
+            when (runCatchingNonCancel { repository.restoreCoupon(couponId) }) {
+                EditOutcome.UPDATED -> {
+                    reloadCoupon()
+                    _uiState.update { it.copy(successMessage = "הקופון שוחזר") }
+                }
+                EditOutcome.NOT_ALLOWED -> reloadCoupon()
+                else -> _uiState.update { it.copy(successMessage = "השחזור נכשל") }
+            }
         }
     }
 
     fun updateNotes(notes: String) {
         viewModelScope.launch {
-            val current = _uiState.value.coupon ?: return@launch
-            repository.updateCoupon(current.copy(notes = notes))
-            loadCoupon()
+            runCatchingNonCancel { repository.updateNotes(couponId, notes) }
+            reloadCoupon()
         }
     }
 
     fun dismissMessage() {
         _uiState.update { it.copy(successMessage = null) }
     }
+
+    fun clearEditError() {
+        _uiState.update { it.copy(editError = null) }
+    }
+
+    private inline fun runCatchingNonCancel(block: () -> EditOutcome): EditOutcome? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
 }
 
 data class DetailUiState(
@@ -120,5 +196,11 @@ data class DetailUiState(
     val notFound: Boolean = false,
     val isMarkedUsed: Boolean = false,
     val isDeleted: Boolean = false,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    /** שמירת עריכה בתהליך — חוסם לחיצה כפולה */
+    val isSaving: Boolean = false,
+    /** שגיאת שמירה — הדיאלוג נשאר פתוח עם הערכים שהוזנו */
+    val editError: String? = null,
+    /** עולה בכל שמירה שהסתיימה בהצלחה — המסך סוגר את הדיאלוג כשהערך משתנה */
+    val editCompletedCount: Int = 0
 )

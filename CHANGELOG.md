@@ -4,6 +4,25 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Fixed — Engineering review, stage 1: balance, usage history & editing (2026-11-26)
+- **Balance + expiry edit is atomic.** The detail dialog previously wrote the balance (with a usage entry)
+  and then re-wrote the whole coupon row from a stale snapshot, restoring the old balance. A new
+  `CouponRepository.editDetails` reads the current row and writes expiry, balance and the history entry in a
+  single Room transaction; a failure rolls back everything.
+- **Usage delta from the database**, not the UI snapshot — rapid double-confirm or overlapping edits no longer
+  invent usage. Unchanged saves add no entry; increases add a "balance correction" entry (`amount_used = 0`,
+  excluded from savings and top-merchant statistics).
+- **Fractional money preserved** — the edit dialog no longer truncates ₪99.95 to 99; display shows agorot.
+- **State policy** — used/archived coupons are read-only (delete only); deleted coupons only allow restore
+  (new Restore button on the detail screen). Enforced in the UI and at the repository write boundary;
+  repeated "mark as used" no longer changes balance or history.
+- **Field validation** — clearing the expiry removes it; an invalid date or amount shows a field error instead
+  of silently keeping the old date / dropping the value (detail dialog and manual add). Entered values are
+  kept if saving fails; the dialog closes only after a successful save.
+- Removed the full-row `updateCoupon` / snapshot-based `updateBalance` from the repository interface;
+  notes now use a field-specific `updateNotes`.
+- 42 new/updated JVM tests (total 158).
+
 ### Added
 - **GoGift gift-card support** — the parser now recognizes `gogift.co.il` links: `gogift` added as a
   keyword, a URL code-extraction pattern for `giftcard.gogift.co.il/.../CODE` (the code must contain a

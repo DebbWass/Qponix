@@ -226,6 +226,25 @@ interface CouponDao {
         updatedAt : Long = System.currentTimeMillis()
     )
 
+    /**
+     * קביעת / הסרת תאריך תפוגה (null = הסרה) — שאילתה ממוקדת לעריכה במסך הפרטים,
+     * כדי לא לדרוס שדות אחרים (יתרה) מ-snapshot ישן.
+     */
+    @Query("UPDATE coupons SET expires_at = :expiresAt, updated_at = :updatedAt WHERE id = :couponId")
+    suspend fun setExpiry(
+        couponId  : Long,
+        expiresAt : Long?,
+        updatedAt : Long = System.currentTimeMillis()
+    )
+
+    /** עדכון הערות בלבד — field-specific, לא דורס יתרה/תוקף. */
+    @Query("UPDATE coupons SET notes = :notes, updated_at = :updatedAt WHERE id = :couponId")
+    suspend fun updateNotes(
+        couponId  : Long,
+        notes     : String?,
+        updatedAt : Long = System.currentTimeMillis()
+    )
+
     /** סה"כ ערך קופונים שפגו תוקפם לפני מימוש (ערך שנאבד) */
     @Query("""
         SELECT COALESCE(SUM(remaining_balance), 0)

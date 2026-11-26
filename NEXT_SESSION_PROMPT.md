@@ -1,35 +1,34 @@
 # NEXT_SESSION_PROMPT.md — paste this into a fresh Claude Code session
 
-The project-wide review + fixes + test-suite effort on the Qponix Android app (`D:\AI_Agents\CuponsSMS`)
-is **COMPLETE** (all 6 phases). Do not repeat completed work.
+Continue the **engineering-review remediation** of the Qponix Android app.
+Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-code-review-10b684`
+(branch `claude/cuponssms-code-review-10b684`). **Talk to the user in Hebrew.**
 
 ## Before doing anything
 
-1. Read `PROJECT_HANDOFF.md` (repo root) — full status and per-fix history.
-2. Run `git status` and `git log --oneline -10` to see the current state.
-3. Verify the build/tests still pass: `.\gradlew.bat testDebugUnitTest lint assembleDebug`.
-   Expected: `testDebugUnitTest` **111/111**, lint **0 errors** (47 warnings), `assembleDebug` SUCCESS.
-   If they don't match, the repo wins — investigate, document in PROJECT_HANDOFF.md, then continue.
+1. Read `PROJECT_HANDOFF.md` → section "Current effort — Engineering review remediation"
+   (stages, approved decisions D1–D4, per-stage history, exact next step).
+2. Read `docs/ENGINEERING_REVIEW.md` (the findings + status table at the top).
+3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 1: …".
+4. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
+   Expected: **158/158** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
+   If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
+   If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
-## What was done (summary)
+## Status
 
-Six phases: baseline → critical data-integrity fixes (goAsync, content dedup, transactions,
-markAsUsed usage_log, parseDate year-rollover, confidence clamp, backup v2) → wiring/lifecycle
-(custom blacklist, WhatsApp scope, DateUtils end-of-day, atomic prefs, worker KEEP, stable notif ids)
-→ UI/ViewModel fixes → version-catalog migration + 111 JVM tests (Robolectric/MockK/Turbine) →
-clean verification → docs (TECH_SPEC v1.3, README, CLAUDE.md, TESTING.md, CHANGELOG.md, LICENSE).
+- Stage 1 (balance, usage history, editing) ✅ complete and committed.
+- **Next: Stage 2 — backup, restore & privacy.** First ask the user (Hebrew) to approve the four Stage 2
+  decisions listed under "Exact next step" in `PROJECT_HANDOFF.md` (restore identity/merge policy, export
+  scope, Auto Backup/device-transfer rules, export disclosure). Then implement.
+- Remaining after that: Stage 3 (permissions/notifications/ingestion), 4 (parser), 5 (home/nav/stats),
+  6 (Room schema export + upgrade verification + final docs).
 
-## Exact next action (all optional — the mandated work is done)
+## Rules
 
-Pick from, in priority order:
-1. Add `.github/workflows/android-ci.yml` (testDebugUnitTest + lint + assembleDebug on push).
-2. Add release signing config (requires a keystore — user must supply).
-3. Implement the automatic-backup Worker consuming `backupFrequency`/`driveBackupEnabled` (currently inert).
-4. Deferred cosmetic items — TECH_SPEC §10 (Color.kt names, i18n string extraction). Only if the team wants them.
-
-## Rules (still apply if you continue)
-
-- Implement → add regression tests → `testDebugUnitTest` green → `assembleDebug` → lint 0 errors →
-  update `PROJECT_HANDOFF.md` + this file → then proceed. Never skip/disable failing tests.
-- Robolectric first run needs network once (android-all jars). SDK pinned to 34 in
-  `app/src/test/resources/robolectric.properties`.
+- One stage at a time: implement → regression tests → `testDebugUnitTest` green → `assembleDebug` →
+  lint 0 errors → update `PROJECT_HANDOFF.md`, this file, `CHANGELOG.md`, `docs/TESTING.md`,
+  `docs/TECH_SPEC.md`, and the status table in `docs/ENGINEERING_REVIEW.md` → local commit → next stage.
+- Never skip/disable failing tests. A test asserting the old buggy behavior may be updated — say so.
+- Ask the user before important decisions. No push/PR unless asked. No network calls in the app (CLAUDE.md).
+- Robolectric SDK is pinned to 34 in `app/src/test/resources/robolectric.properties`.
