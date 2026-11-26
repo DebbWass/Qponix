@@ -28,8 +28,8 @@ lint **0 errors, 47 warnings**.
 | # | Review section | Status |
 |---|---|---|
 | 1 | Balance, usage history, editing | ✅ COMPLETE (2026-11-26) — 158/158, lint 0/47, APK builds |
-| 2 | Backup, restore, privacy | ⏳ NEXT — needs user decisions (see below) |
-| 3 | Permissions, notifications, ingestion | pending |
+| 2 | Backup, restore, privacy | ✅ COMPLETE (2026-11-26) — 178/178, lint 0/47, APK builds |
+| 3 | Permissions, notifications, ingestion | ⏳ NEXT — needs user decisions (see below) |
 | 4 | SMS parser accuracy | pending |
 | 5 | Home, detail navigation, statistics | pending |
 | 6 | Room schema export + upgrade verification + final docs | pending |
@@ -42,6 +42,12 @@ lint **0 errors, 47 warnings**.
   used / archived → read-only + delete. deleted → read-only + Restore only. Enforced in UI + repository.
 - **D3 — Git:** local commit per stage, no push/PR until asked.
 - **D4 — Communication:** talk to the user in Hebrew.
+- **D5 — Restore identity:** `sms_id` if present, else content fingerprint code + sender + `created_at`.
+  Existing records are skipped (never overwritten); their history from the file is not added.
+- **D6 — Export scope:** all coupons (incl. deleted + pending) + all usage logs; preferences excluded.
+- **D7 — System backup:** block everything — `allowBackup=false` + rules excluding all domains from cloud
+  backup and device transfer. Device migration only via the manual file.
+- **D8 — Export disclosure:** dialog explaining contents + checkbox "include original message text" (default on).
 
 ### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
 - `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
@@ -68,21 +74,44 @@ lint **0 errors, 47 warnings**.
   now asserts "₪499.60" (the rounding was the reported defect).
 - Existing data: legacy ₪0 history rows now render as "תיקון יתרה". No historical data repair performed.
 
+### Stage 2 — Backup, restore, privacy ✅ (2026-11-26)
+- New `util/BackupCodec.kt` (pure encode/decode + full validation). Format **v3** with `scope` metadata;
+  v1/v2 still accepted (orphan logs skipped there; fatal in v3). Errors never quote file content.
+- `ImportManager(ctx, db, couponDao, usageLogDao)`: read ≤ 20MB on IO → decode/validate → one
+  `db.withTransaction` for coupons + logs. Identity per D5 (`CouponDao.findIdByFingerprint`).
+  `ImportResult` gained `logsImported`. Never throws on bad input.
+- `ExportManager(ctx, db, couponDao, usageLogDao, prefs)`: `buildSnapshot()` reads
+  `CouponDao.getAllForBackup()` + logs in one transaction; `exportToUri(uri, includeRawSms)` writes via
+  SAF (`"wt"`), cleans partial output, sets last-backup time only on success → `ExportResult`.
+- Settings: Drive frequency UI + `BackupFrequency`/`driveBackupEnabled` prefs removed; accurate manual
+  backup description; export disclosure dialog (D8) → `CreateDocument`; restore uses `OpenDocument`
+  (json / text / octet-stream). Busy guard against double taps.
+- Manifest: `allowBackup=false`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`;
+  `WRITE_EXTERNAL_STORAGE` removed.
+- Logging scrubbed (SmsParser, SmsReceiver, SmsReader, WhatsApp service, ImportFromSmsUseCase,
+  Import/Export): outcome codes + counts only; exceptions by class name.
+- Tests: `BackupRoundTripTest` 7→19, new `privacy/PrivacyTest` (6), `SettingsViewModelTest` 2→4.
+  **Updated old-behavior tests:** "v2 export declares version 2" → v3; "malformed json throws" → now
+  returns an error (importer must never throw on bad input).
+
 ### Manual QA still required (cannot run in JVM suite)
 - Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
   is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
+- Stage 2: export on **API 28** and **API 34+** (Downloads + a cloud provider like Drive app as SAF target),
+  cancel the picker, restore a v2 file from the old app version, restore the same file twice,
+  `adb shell bmgr backupnow com.cupons.sms` should report the app as not eligible / no data.
 
 ### Exact next step
-Stage 2 (backup / restore / privacy). Before coding, ask the user (in Hebrew) to approve:
-1. Restore identity + merge policy (proposal: `smsId` if present, else `couponCode + sender + createdAt`;
-   existing records are never overwritten — skip; single transaction; validate whole payload first).
-2. Export scope (proposal: include soft-deleted + pending coupons and all usage logs; exclude preferences).
-3. Android Auto Backup / device transfer (proposal: exclude the DB + prefs from cloud backup and D2D, or
-   `allowBackup=false`).
-4. Export disclosure (proposal: dialog listing contents — codes + original message text — before the
-   document picker).
-Then: SAF `ACTION_CREATE_DOCUMENT` export (drop `WRITE_EXTERNAL_STORAGE`), remove the Google Drive
-frequency UI, remove sensitive logging (parser / SmsReceiver / SmsReader / WhatsApp service).
+Stage 3 (permissions, notifications, message ingestion). Before coding, ask the user (in Hebrew):
+1. Notification controls: one switch for everything vs separate switches for "new coupon" and
+   "expiry reminders" (proposal: separate), and whether pending coupons notify (proposal: new-pending
+   notification says "awaiting approval"; no expiry reminders for pending).
+2. WhatsApp Business: keep supporting both packages? (check `accessibility_service_config.xml`).
+3. Cross-intake duplicate policy (proposal: keep content dedup code+sender for SMS/WhatsApp, make
+   check+insert atomic in one transaction, case-insensitive code match; manual entries exempt).
+Then: request `POST_NOTIFICATIONS` when enabling (API 33+) and reflect effective permission/channel state;
+WhatsApp callback extracts immutable values before async work; separate READ_SMS / RECEIVE_SMS state and
+distinguish empty vs failed scans; move ContentResolver/parsing to IO; prevent overlapping scans.
 
 ---
 

@@ -55,7 +55,7 @@ class SmsReceiver : BroadcastReceiver() {
         val body       = messages.joinToString("") { it.messageBody ?: "" }
         val receivedAt = messages[0].timestampMillis
 
-        Log.d(TAG, "Received SMS from '$sender'")
+        Log.d(TAG, "sms received")
 
         // goAsync — משאיר את התהליך חי עד finish(), אחרת המערכת עלולה
         // להרוג את התהליך לפני שהשמירה ב-DB מסתיימת (אובדן קופונים)
@@ -91,7 +91,7 @@ class SmsReceiver : BroadcastReceiver() {
 
                 val insertedId = repository.insertCoupon(coupon)
                 if (insertedId > 0) {
-                    Log.d(TAG, "New coupon saved: id=$insertedId, code=${parsed.couponCode}")
+                    Log.d(TAG, "sms coupon saved: id=$insertedId pending=${parsed.requiresUserConfirmation}")
                     notificationHelper.notifyNewCoupon(
                         couponCode   = parsed.couponCode,
                         merchantName = parsed.merchantName,
@@ -99,7 +99,7 @@ class SmsReceiver : BroadcastReceiver() {
                     )
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to save coupon from SMS", e)
+                Log.e(TAG, "sms coupon save failed: ${e.javaClass.simpleName}")
             } finally {
                 pendingResult.finish()
             }

@@ -7,22 +7,22 @@ Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-cod
 ## Before doing anything
 
 1. Read `PROJECT_HANDOFF.md` → section "Current effort — Engineering review remediation"
-   (stages, approved decisions D1–D4, per-stage history, exact next step).
+   (stages, approved decisions D1–D8, per-stage history, exact next step).
 2. Read `docs/ENGINEERING_REVIEW.md` (the findings + status table at the top).
-3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 1: …".
+3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 2: …".
 4. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **158/158** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
+   Expected: **178/178** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
 ## Status
 
 - Stage 1 (balance, usage history, editing) ✅ complete and committed.
-- **Next: Stage 2 — backup, restore & privacy.** First ask the user (Hebrew) to approve the four Stage 2
-  decisions listed under "Exact next step" in `PROJECT_HANDOFF.md` (restore identity/merge policy, export
-  scope, Auto Backup/device-transfer rules, export disclosure). Then implement.
-- Remaining after that: Stage 3 (permissions/notifications/ingestion), 4 (parser), 5 (home/nav/stats),
-  6 (Room schema export + upgrade verification + final docs).
+- Stage 2 (backup, restore, privacy) ✅ complete and committed.
+- **Next: Stage 3 — permissions, notifications & message ingestion.** First ask the user (Hebrew) to approve
+  the Stage 3 decisions listed under "Exact next step" in `PROJECT_HANDOFF.md`. Then implement.
+- Remaining after that: Stage 4 (parser), 5 (home/nav/stats), 6 (Room schema export + upgrade
+  verification + final docs).
 
 ## Rules
 

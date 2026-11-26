@@ -68,7 +68,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
             val sender     = event.packageName?.toString() ?: WHATSAPP_PKG
             val receivedAt = System.currentTimeMillis()
 
-            Log.d(TAG, "WhatsApp notification: ${tickerText.take(80)}")
+            Log.d(TAG, "whatsapp notification received")
 
             // סימון מקור קריא ("WhatsApp") במקום שם החבילה — כדי שלא יזהם את שם העסק
             val customKeywords  = prefs.customKeywords.first().toList()
@@ -98,7 +98,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
 
             val insertedId = repository.insertCoupon(coupon)
             if (insertedId > 0) {
-                Log.d(TAG, "Coupon from WhatsApp saved: ${parsed.couponCode}")
+                Log.d(TAG, "whatsapp coupon saved")
                 if (!parsed.requiresUserConfirmation) {
                     notificationHelper.notifyNewCoupon(
                         couponCode   = parsed.couponCode,

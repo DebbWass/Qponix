@@ -31,7 +31,7 @@ class ImportFromSmsUseCase @Inject constructor(
         val customKeywords  = prefs.customKeywords.first().toList()
         val customBlacklist = prefs.customBlacklist.first().toList()
         Log.d(TAG, "idsToSkip: ${idsToSkip.size} (existing=${existingIds.size}, rejected=${rejectedIds.size})")
-        Log.d(TAG, "customKeywords: $customKeywords")
+        Log.d(TAG, "customKeywords: ${customKeywords.size}")
 
         // סריקה — SmsReader מדלג אוטומטית על idsToSkip
         val rawMessages = smsReader.readAll(idsToSkip, customKeywords, customBlacklist)
@@ -59,10 +59,10 @@ class ImportFromSmsUseCase @Inject constructor(
                 val pendingCoupon = coupon.copy(isPending = true, confidence = msg.parsed.confidence)
                 val id = repository.insertCoupon(pendingCoupon)
                 if (id > 0) pending.add(pendingCoupon.copy(id = id))
-                Log.d(TAG, "Pending: ${coupon.couponCode} (conf=${msg.parsed.confidence})")
+                Log.d(TAG, "pending candidate (conf=${msg.parsed.confidence})")
             } else {
                 val id = repository.insertCoupon(coupon.copy(confidence = msg.parsed.confidence))
-                if (id > 0) { imported++; Log.d(TAG, "Imported: ${coupon.couponCode}") }
+                if (id > 0) imported++
             }
         }
 

@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
-import com.cupons.sms.data.prefs.BackupFrequency
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.ExportManager
+import com.cupons.sms.util.ExportResult
 import com.cupons.sms.util.ImportManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +23,6 @@ import javax.inject.Inject
 data class SettingsUiState(
     val notificationsEnabled  : Boolean         = true,
     val notificationDaysBefore: Int             = 3,
-    val backupFrequency       : BackupFrequency = BackupFrequency.OFF,
-    val driveBackupEnabled    : Boolean         = false,
     val whatsappEnabled       : Boolean         = false,
     val lastBackupTimestamp   : Long            = 0L
 )
@@ -47,19 +45,15 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         prefs.notificationsEnabled,
         prefs.notificationDaysBefore,
-        prefs.backupFrequency,
-        prefs.driveBackupEnabled,
-        prefs.whatsappEnabled
-    ) { notifEnabled, days, freq, driveEnabled, waEnabled ->
+        prefs.whatsappEnabled,
+        prefs.lastBackupTimestamp
+    ) { notifEnabled, days, waEnabled, lastBackup ->
         SettingsUiState(
             notificationsEnabled   = notifEnabled,
             notificationDaysBefore = days,
-            backupFrequency        = freq,
-            driveBackupEnabled     = driveEnabled,
-            whatsappEnabled        = waEnabled
+            whatsappEnabled        = waEnabled,
+            lastBackupTimestamp    = lastBackup
         )
-    }.combine(prefs.lastBackupTimestamp) { state, ts ->
-        state.copy(lastBackupTimestamp = ts)
     }.stateIn(
         scope        = viewModelScope,
         started      = SharingStarted.WhileSubscribed(5_000),
@@ -77,40 +71,51 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefs.setNotificationDaysBefore(days) }
     }
 
-    fun setBackupFrequency(frequency: BackupFrequency) {
-        viewModelScope.launch { prefs.setBackupFrequency(frequency) }
-    }
-
-    fun setDriveBackupEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setDriveBackupEnabled(enabled) }
-    }
-
     fun setWhatsappEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setWhatsappEnabled(enabled) }
     }
 
-    fun backupNow() {
+    /** שם קובץ מוצע ל-Document Picker */
+    fun suggestedBackupFileName(): String = exportManager.suggestedFileName()
+
+    /**
+     * ייצוא ליעד שהמשתמש בחר (ACTION_CREATE_DOCUMENT).
+     * @param includeRawSms האם לכלול את טקסט ההודעות המקוריות (נבחר בדיאלוג הגילוי)
+     */
+    fun exportTo(uri: Uri, includeRawSms: Boolean) {
+        if (_backupState.value.isBackingUp) return
+        _backupState.update { it.copy(isBackingUp = true, backupMessage = null) }
         viewModelScope.launch {
-            _backupState.update { it.copy(isBackingUp = true, backupMessage = null) }
-            val fileName = exportManager.exportToJson()
+            val result = exportManager.exportToUri(uri, includeRawSms)
             _backupState.update {
                 it.copy(
                     isBackingUp   = false,
-                    backupMessage = if (fileName != null) "גובה בהצלחה ל: $fileName" else "הגיבוי נכשל"
+                    backupMessage = when (result) {
+                        is ExportResult.Success ->
+                            "הגיבוי נשמר: ${result.coupons} קופונים, ${result.usageLogs} רשומות שימוש"
+                        is ExportResult.Failure -> result.message
+                    }
                 )
             }
         }
     }
 
+    /** המשתמש סגר את בורר הקבצים בלי לבחור יעד */
+    fun onExportCancelled() {
+        _backupState.update { it.copy(backupMessage = "הייצוא בוטל — לא נשמר קובץ") }
+    }
+
     fun restoreFromFile(uri: Uri) {
+        if (_backupState.value.isBackingUp) return
+        _backupState.update { it.copy(isBackingUp = true, backupMessage = null) }
         viewModelScope.launch {
-            _backupState.update { it.copy(isBackingUp = true, backupMessage = null) }
             val result = importManager.importFromUri(uri)
             _backupState.update {
                 it.copy(
                     isBackingUp   = false,
                     backupMessage = result.error
-                        ?: "שוחזרו ${result.imported} קופונים (${result.skipped} כפולים דולגו)"
+                        ?: "שוחזרו ${result.imported} קופונים ו-${result.logsImported} רשומות שימוש" +
+                            if (result.skipped > 0) " (${result.skipped} קיימים דולגו)" else ""
                 )
             }
         }

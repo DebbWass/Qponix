@@ -12,6 +12,7 @@
 | 1.0 | 2026-04-09 | גרסה ראשונה |
 | 1.1 | 2026-04-09 | הוספת: settings, notifications, keywords, pending coupons, statistics, WhatsApp service |
 | 1.2 | 2026-04-16 | ניווט Swipe — HorizontalPager + AssistedInject per-page ViewModels |
+| 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 2: גיבוי v3 דרך Document Picker, שחזור אטומי ואידמפוטנטי, הסרת Drive, חסימת Auto Backup/העברה, ניקוי לוגים רגישים |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית (`docs/ENGINEERING_REVIEW.md`) — שלב 1: עריכת יתרה+תוקף בטרנזקציה אחת (`editDetails`), מדיניות מצבים, רשומת "תיקון יתרה", שמירת אגורות, אימות קלט לפי שדה |
 | 1.3 | 2026-07-21 | סבב תיקונים ובדיקות: goAsync ב-SmsReceiver, dedup תוכן, טרנזקציות, גלגול שנה ב-parseDate, גיבוי v2 (MediaStore + usage_log), wiring של רשימה שחורה מותאמת, איחוד תאריכי תפוגה, KEEP ל-Worker, מיגרציה ל-version catalog, ו-111 בדיקות JVM |
 
@@ -234,11 +235,24 @@ ParsedSmsData object
 
 ---
 
-## 4b. Backup / Restore (v2)
+## 4b. Backup / Restore (v3 — סקירה הנדסית, שלב 2)
 
-- **פורמט:** JSON, `version = 2`. מכיל מערך `coupons` **וגם** `usageLogs` (יומן השימוש).
-- **כתיבה:** `ExportManager.buildBackupJson` (טהור, נבדק ביחידה) + `writeToDownloads` — `MediaStore.Downloads` ב-API 29+, ונתיב legacy עם `WRITE_EXTERNAL_STORAGE (maxSdkVersion=28)` ב-API 26–28.
-- **שחזור:** `ImportManager` מקבל **v1 וגם v2**. כפילויות מדולגות לפי `sms_id`. ב-v2 רשומות יומן השימוש ממופות מחדש ל-`id` הקופון החדש (`oldId → newRowId`); יומן של קופון שדולג — מושמט.
+**ייצוא** (`util/ExportManager` + `util/BackupCodec`):
+- דיאלוג גילוי תוכן לפני בחירת יעד: מה בקובץ (קודים, יתרות, תאריכים, היסטוריה; ללא הגדרות), אזהרה שהקובץ לא מוצפן, ותיבת "כלול טקסט הודעות מקוריות" (ברירת מחדל: כן — נדרש לסריקה מחדש).
+- יעד נבחר ב-Document Picker (`ACTION_CREATE_DOCUMENT`) — אין כתיבה ישירה ל-Downloads ואין הרשאת אחסון בשום API.
+- snapshot עקבי: `getAllForBackup()` (כל הקופונים — גם מחוקים וממתינים) + `usage_log.getAll()` באותה טרנזקציה.
+- I/O על `Dispatchers.IO`; כישלון כתיבה → ניסיון `DocumentsContract.deleteDocument` לקובץ החלקי; "גיבוי אחרון" מתעדכן רק אחרי כתיבה מלאה; ביטול הבורר מדווח.
+- פורמט v3: `version`, `exportedAt`, `scope` (`deletedIncluded`, `pendingIncluded`, `usageLogIncluded`, `rawSmsIncluded`, `preferencesIncluded=false`), `coupons[]`, `usageLogs[]`.
+
+**שחזור** (`util/ImportManager`): קורא v1/v2/v3 (עד 20MB, על IO).
+1. **אימות מלא לפני כתיבה** — מבנה, טיפוסים, סכומים ≥ 0, מזהים כפולים, קשרי יומן→קופון. ב-v3 יומן יתום = שגיאה; ב-v1/v2 (שייצאו רק קופונים לא-מחוקים) יומן יתום מדולג. הודעות שגיאה לא מצטטות תוכן.
+2. **טרנזקציה אחת** לכל הקופונים והיומן — כישלון באמצע מבטל הכול, וניסיון חוזר משחזר הכול.
+3. **זהות רשומה:** `sms_id` אם קיים (ולקופון SMS חי גם קוד+שולח, כמו dedup הקליטה); אחרת טביעת תוכן קוד + שולח + `created_at` (`findIdByFingerprint`). `created_at` חסר בגיבוי ישן → `received_at` (דטרמיניסטי).
+4. **מיזוג:** רשומה קיימת מדולגת ולא נדרסת, וגם היומן שלה מהקובץ לא נוסף — המכשיר מקור האמת. שחזור חוזר של אותו קובץ לא משנה ספירות, יתרות או סכומי שימוש. שני קופונים ידניים זהים בכוונה (created_at שונה) נשמרים.
+
+**גיבוי מערכת:** `android:allowBackup="false"`, `fullBackupContent=@xml/backup_rules` (Android ≤ 11) ו-`dataExtractionRules=@xml/data_extraction_rules` (Android 12+) מחריגים את כל הדומיינים גם מ-cloud-backup וגם מ-device-transfer. מעבר מכשיר — דרך הקובץ הידני בלבד. שליטת "גיבוי אוטומטי ל-Google Drive" הוסרה (לא מומשה; האפליקציה offline).
+
+**לוגים:** parser / SmsReceiver / SmsReader / WhatsApp / ImportFromSms / Import-Export כותבים קודי תוצאה ומספרים בלבד — ללא טקסט הודעה, שולח, מילת מפתח או קוד מימוש (גם ב-debug). חריגות נרשמות בשם המחלקה בלבד.
 
 ---
 

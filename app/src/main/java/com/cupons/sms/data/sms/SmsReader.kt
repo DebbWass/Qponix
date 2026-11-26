@@ -85,9 +85,9 @@ class SmsReader @Inject constructor(
                     }
                 }
             } catch (e: SecurityException) {
-                Log.e(TAG, "[$label] Missing READ_SMS permission", e)
+                Log.e(TAG, "[$label] Missing READ_SMS permission")
             } catch (e: Exception) {
-                Log.e(TAG, "[$label] Error reading SMS", e)
+                Log.e(TAG, "[$label] Error reading SMS: ${e.javaClass.simpleName}")
             }
         }
 

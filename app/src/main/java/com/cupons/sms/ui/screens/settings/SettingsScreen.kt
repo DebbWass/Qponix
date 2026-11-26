@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -27,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cupons.sms.data.prefs.BackupFrequency
 import com.cupons.sms.ui.theme.*
+import com.cupons.sms.util.ExportManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,8 +55,29 @@ fun SettingsScreen(
     }
 
     val restoreLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.restoreFromFile(it) } }
+
+    // ─── ייצוא: דיאלוג גילוי תוכן → Document Picker (SAF, ללא הרשאת אחסון) ───
+    var showExportDisclosure by rememberSaveable { mutableStateOf(false) }
+    var includeRawSms        by rememberSaveable { mutableStateOf(true) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ExportManager.MIME_JSON)
+    ) { uri ->
+        if (uri != null) viewModel.exportTo(uri, includeRawSms) else viewModel.onExportCancelled()
+    }
+
+    if (showExportDisclosure) {
+        ExportDisclosureDialog(
+            includeRawSms  = includeRawSms,
+            onIncludeRawSmsChange = { includeRawSms = it },
+            onContinue = {
+                showExportDisclosure = false
+                exportLauncher.launch(viewModel.suggestedBackupFileName())
+            },
+            onDismiss = { showExportDisclosure = false }
+        )
+    }
 
     Scaffold(
         containerColor = BgDeep,
@@ -198,38 +220,22 @@ fun SettingsScreen(
             // ─── סקשן גיבוי ───
             SettingsSection(title = "גיבוי ושחזור", icon = Icons.Default.Backup) {
 
-                // תדירות גיבוי אוטומטי
+                // תיאור מדויק של היכולת הקיימת — גיבוי ידני לקובץ בלבד, ללא ענן
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Text(
-                        text     = "גיבוי אוטומטי ל-Google Drive",
+                        text     = "גיבוי ידני לקובץ",
                         color    = TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text     = "שמירת כל הקופונים בענן — מאפשר שחזור בהחלפת מכשיר",
+                        text     = "ייצוא לקובץ JSON במיקום שתבחר, ושחזור ממנו. הקובץ כולל את כל הקופונים " +
+                            "(גם ממתינים ומחוקים) ואת היסטוריית השימוש; ההגדרות אינן נכללות. " +
+                            "האפליקציה אינה מגבה לענן ואינה מגבה אוטומטית.",
                         color    = TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp)
                     )
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BackupFrequency.entries.forEach { freq ->
-                            val selected = uiState.backupFrequency == freq
-                            FilterChip(
-                                selected = selected,
-                                onClick  = { viewModel.setBackupFrequency(freq) },
-                                label    = { Text(freq.label, fontSize = 12.sp) },
-                                colors   = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PrimaryGreen,
-                                    selectedLabelColor     = Color.White,
-                                    containerColor         = CardBackground,
-                                    labelColor             = TextSecondary
-                                )
-                            )
-                        }
-                    }
                 }
 
                 if (uiState.lastBackupTimestamp > 0L) {
@@ -255,7 +261,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
-                        onClick  = { viewModel.backupNow() },
+                        onClick  = { showExportDisclosure = true },
                         enabled  = !backupState.isBackingUp,
                         modifier = Modifier.weight(1f),
                         colors   = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreenLight),
@@ -268,24 +274,27 @@ fun SettingsScreen(
                                 color       = PrimaryGreenLight
                             )
                         } else {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null,
+                            Icon(Icons.Default.FileUpload, contentDescription = null,
                                 modifier = Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Text("גבה עכשיו", fontSize = 13.sp)
+                        Text("ייצא לקובץ", fontSize = 13.sp)
                     }
 
                     OutlinedButton(
-                        onClick  = { restoreLauncher.launch("application/json") },
+                        onClick  = {
+                            // חלק ממנהלי הקבצים מסמנים .json כ-octet-stream / text
+                            restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                        },
                         enabled  = !backupState.isBackingUp,
                         modifier = Modifier.weight(1f),
                         colors   = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
                         border   = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                     ) {
-                        Icon(Icons.Default.CloudDownload, contentDescription = null,
+                        Icon(Icons.Default.FileDownload, contentDescription = null,
                             modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("שחזר", fontSize = 13.sp)
+                        Text("שחזר מקובץ", fontSize = 13.sp)
                     }
                 }
             }
@@ -439,4 +448,57 @@ private fun SettingsActionRow(
             )
         }
     }
+}
+
+/**
+ * דיאלוג גילוי תוכן — מוצג לפני בחירת יעד הייצוא (סקירה הנדסית, שלב 2).
+ * מסביר מה ייכלל בקובץ ומאפשר להשמיט את טקסט ההודעות המקוריות.
+ */
+@Composable
+private fun ExportDisclosureDialog(
+    includeRawSms: Boolean,
+    onIncludeRawSmsChange: (Boolean) -> Unit,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("מה נשמר בקובץ הגיבוי?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "• כל הקופונים — כולל קודי המימוש, יתרות ותאריכים (גם ממתינים ומחוקים)\n" +
+                        "• היסטוריית השימוש\n" +
+                        "• לא נכללות: הגדרות האפליקציה",
+                    fontSize = 13.sp
+                )
+                Text(
+                    "הקובץ אינו מוצפן. כל מי שיקבל אותו יוכל לראות את קודי הקופונים — " +
+                        "שמור אותו במקום בטוח.",
+                    fontSize = 12.sp,
+                    color    = SecondaryAmber
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeRawSms, onCheckedChange = onIncludeRawSmsChange)
+                    Column {
+                        Text("כלול את טקסט ההודעות המקוריות", fontSize = 13.sp)
+                        Text(
+                            "נדרש לסריקה מחדש של תאריכים אחרי שחזור",
+                            fontSize = 11.sp,
+                            color    = TextSecondary
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                colors  = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+            ) { Text("בחר מיקום לשמירה") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("ביטול") }
+        }
+    )
 }

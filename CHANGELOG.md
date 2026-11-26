@@ -4,6 +4,26 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Fixed — Engineering review, stage 2: backup, restore & privacy (2026-11-26)
+- **Atomic, repeatable restore.** The whole backup is validated (structure, types, relationships) before
+  anything is written, then coupons and usage logs are restored in one transaction. A malformed last record
+  or a mid-restore failure leaves the database unchanged, and a retry restores everything.
+- **Stable record identity:** `sms_id` when present, otherwise code + sender + `created_at`. Existing records
+  are skipped, never overwritten. Restoring the same file twice no longer duplicates manual coupons or usage.
+- **Backup format v3:** consistent snapshot (coupons + logs in one transaction) including deleted and pending
+  coupons; `scope` metadata; v1/v2 still import (their orphan logs are skipped).
+- **Export through the system document picker** (SAF) — no direct Downloads writes, `WRITE_EXTERNAL_STORAGE`
+  removed. Cancellation and write failures are reported, partial files cleaned up where possible, and the
+  "last backup" time only updates after a complete write. All backup I/O runs off the main thread.
+- **Export disclosure dialog** lists what the file contains and lets the user leave out the original message text.
+- **Removed the unsupported "automatic Google Drive backup" control**; settings now describe the manual
+  file export/restore accurately.
+- **System backup and device transfer disabled** (`allowBackup=false` + full-backup and data-extraction rules
+  excluding every domain).
+- **No sensitive data in logs** — message text, senders, keywords and redemption codes removed from all
+  ingestion and backup logs (debug builds too).
+- 20 new/updated tests (total 178).
+
 ### Fixed — Engineering review, stage 1: balance, usage history & editing (2026-11-26)
 - **Balance + expiry edit is atomic.** The detail dialog previously wrote the balance (with a usage entry)
   and then re-wrote the whole coupon row from a stale snapshot, restoring the old balance. A new

@@ -235,7 +235,8 @@ class SmsParser @Inject constructor() {
         customKeywords: List<String> = emptyList(),
         customBlacklist: List<String> = emptyList()
     ): ParsedSmsData? {
-        Log.d(TAG, "Parsing SMS from='$sender': ${body.take(100)}...")
+        // פרטיות: הלוגים מכילים קודי תוצאה ומספרים בלבד — לעולם לא טקסט הודעה,
+        // שולח, מילת מפתח או קוד מימוש (גם ב-debug).
 
         val bodyLower = body.lowercase()
 
@@ -243,27 +244,24 @@ class SmsParser @Inject constructor() {
         val blacklist = if (customBlacklist.isEmpty()) PROMO_BLACKLIST
                         else PROMO_BLACKLIST + customBlacklist
         if (blacklist.any { kw -> kw.isNotBlank() && bodyLower.contains(kw.lowercase()) }) {
-            Log.d(TAG, "Blacklisted → skip")
+            Log.d(TAG, "parse: skip=blacklisted")
             return null
         }
 
         // שלב 1: מילת מפתח חזקה — חובה (כולל מילות מפתח מותאמות)
         val allKeywords = if (customKeywords.isEmpty()) STRONG_COUPON_KEYWORDS
                          else STRONG_COUPON_KEYWORDS + customKeywords.map { it.lowercase() }
-        val strongKeyword = allKeywords.firstOrNull { kw ->
-            bodyLower.contains(kw.lowercase())
-        } ?: run {
-            Log.d(TAG, "No strong keyword → skip")
+        val hasStrongKeyword = allKeywords.any { kw -> bodyLower.contains(kw.lowercase()) }
+        if (!hasStrongKeyword) {
+            Log.d(TAG, "parse: skip=no_keyword")
             return null
         }
-        Log.d(TAG, "Keyword: '$strongKeyword'")
 
         // שלב 2: קוד קופון ממשי — חובה
         val couponCode = extractCouponCode(body) ?: run {
-            Log.d(TAG, "Keyword found but no code pattern matched → skip")
+            Log.d(TAG, "parse: skip=no_code")
             return null
         }
-        Log.d(TAG, "Code: '$couponCode'")
 
         // שלב 3: חישוב confidence
         var confidence = 0.5f
@@ -282,7 +280,11 @@ class SmsParser @Inject constructor() {
         // הצמדה לטווח [0,1] — ה-boost עלול לחרוג מ-1.0
         confidence = confidence.coerceIn(0f, 1f)
 
-        Log.d(TAG, "confidence=$confidence | amount=${amountResult?.amount} | expires=$expiresAt")
+        Log.d(
+            TAG,
+            "parse: ok confidence=$confidence hasAmount=${amountResult != null} " +
+                "hasExpiry=${expiresAt != null} hasUrl=${url != null}"
+        )
 
         return ParsedSmsData(
             couponCode               = couponCode,

@@ -200,10 +200,30 @@ interface CouponDao {
     suspend fun getCouponsExpiringBefore(now: Long, deadline: Long): List<CouponEntity>
 
     /**
-     * מחזיר את כל הקופונים הפעילים (לגיבוי).
+     * מחזיר את כל הקופונים הפעילים (לא-מחוקים).
      */
     @Query("SELECT * FROM coupons WHERE is_deleted = 0 ORDER BY received_at DESC")
     suspend fun getAllActive(): List<CouponEntity>
+
+    /**
+     * כל הקופונים — כולל מחוקים וממתינים — לגיבוי מלא (backup v3).
+     * נקרא יחד עם [UsageLogDao.getAll] בתוך טרנזקציה אחת ל-snapshot עקבי.
+     */
+    @Query("SELECT * FROM coupons ORDER BY id ASC")
+    suspend fun getAllForBackup(): List<CouponEntity>
+
+    /**
+     * זהות רשומה לשחזור גיבוי כשאין sms_id (קופון ידני):
+     * קוד + שולח + זמן יצירה (created_at נשמר בגיבוי מאז v1 ומשוחזר כמו שהוא).
+     */
+    @Query("""
+        SELECT id FROM coupons
+        WHERE coupon_code = :code
+          AND sender = :sender
+          AND created_at = :createdAt
+        LIMIT 1
+    """)
+    suspend fun findIdByFingerprint(code: String, sender: String, createdAt: Long): Long?
 
     /**
      * קופונים ללא תאריך תפוגה שיש להם גוף SMS — לסריקה מחדש.

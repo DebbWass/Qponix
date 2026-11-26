@@ -1,149 +1,123 @@
 package com.cupons.sms.util
 
-import android.content.ContentValues
 import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
+import androidx.room.withTransaction
+import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.db.dao.UsageLogDao
 import com.cupons.sms.data.db.entity.CouponEntity
 import com.cupons.sms.data.db.entity.UsageLogEntity
 import com.cupons.sms.data.prefs.AppPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
-import org.json.JSONArray
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** תוצאת ייצוא גיבוי */
+sealed interface ExportResult {
+    data class Success(val coupons: Int, val usageLogs: Int) : ExportResult
+    data class Failure(val message: String) : ExportResult
+}
+
+/**
+ * ייצוא גיבוי ידני (v3) ליעד שהמשתמש בחר ב-Document Picker (Storage Access Framework).
+ *
+ * - אין כתיבה ישירה ל-Downloads ואין צורך בהרשאת אחסון (גם ב-API 26–28).
+ * - snapshot עקבי: קופונים + יומן נקראים באותה טרנזקציה.
+ * - כישלון כתיבה: מנסה למחוק את הקובץ החלקי (אם הספק מאפשר); חותמת "גיבוי אחרון"
+ *   מתעדכנת רק אחרי כתיבה שהושלמה.
+ * - כל ה-I/O רץ על Dispatchers.IO.
+ */
 @Singleton
 class ExportManager @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val db: AppDatabase,
     private val couponDao: CouponDao,
     private val usageLogDao: UsageLogDao,
     private val prefs: AppPreferences
 ) {
     companion object {
-        private const val TAG            = "ExportManager"
-        // גרסה 2: נוסף מערך usageLogs (יומן שימוש) לצד הקופונים
-        const val BACKUP_VERSION = 2
-        private const val MIME_JSON = "application/json"
+        private const val TAG = "ExportManager"
+        const val BACKUP_VERSION = BackupCodec.VERSION
+        const val MIME_JSON = "application/json"
     }
 
-    /**
-     * מייצא את כל הקופונים ויומן השימוש לקובץ JSON בתיקיית ההורדות.
-     * מחזיר את שם הקובץ שנוצר, או null אם נכשל.
-     */
-    suspend fun exportToJson(): String? {
-        return try {
-            val coupons   = couponDao.getAllActive()
-            val usageLogs = usageLogDao.getAll()
-            val json      = buildBackupJson(coupons, usageLogs)
+    /** שם קובץ מוצע ל-Document Picker */
+    fun suggestedFileName(now: Long = System.currentTimeMillis()): String =
+        "qponix_backup_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))}.json"
 
-            val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-                .format(Date())
-            val fileName = "qponix_backup_$dateStr.json"
-
-            val displayName = writeToDownloads(fileName, json.toString(2))
-            if (displayName != null) {
-                prefs.saveLastBackupTimestamp(System.currentTimeMillis())
-                Log.i(TAG, "Exported ${coupons.size} coupons + ${usageLogs.size} logs to $displayName")
-            }
-            displayName
-        } catch (e: Exception) {
-            Log.e(TAG, "Export failed", e)
-            null
+    /** snapshot עקבי של כל הקופונים (כולל מחוקים/ממתינים) וכל היומן */
+    suspend fun buildSnapshot(includeRawSms: Boolean): JSONObject {
+        val (coupons, logs) = db.withTransaction {
+            couponDao.getAllForBackup() to usageLogDao.getAll()
         }
+        return buildBackupJson(coupons, logs, includeRawSms)
     }
 
-    /**
-     * בונה את מבנה ה-JSON לגיבוי — פונקציה טהורה, ניתנת לבדיקה ביחידה.
-     */
+    /** בונה את ה-JSON — פונקציה טהורה, ניתנת לבדיקה ביחידה. */
     fun buildBackupJson(
         coupons: List<CouponEntity>,
-        usageLogs: List<UsageLogEntity>
-    ): JSONObject {
-        val root = JSONObject()
-        root.put("version", BACKUP_VERSION)
-        root.put("exportedAt", System.currentTimeMillis())
-        root.put("count", coupons.size)
-
-        val couponsArray = JSONArray()
-        coupons.forEach { c ->
-            val obj = JSONObject()
-            obj.put("id", c.id)
-            obj.put("smsId", c.smsId ?: JSONObject.NULL)
-            obj.put("sender", c.sender)
-            obj.put("rawSmsBody", c.rawSmsBody ?: JSONObject.NULL)
-            obj.put("couponCode", c.couponCode)
-            obj.put("originalAmount", c.originalAmount ?: JSONObject.NULL)
-            obj.put("remainingBalance", c.remainingBalance ?: JSONObject.NULL)
-            obj.put("currency", c.currency)
-            obj.put("merchantName", c.merchantName ?: JSONObject.NULL)
-            obj.put("websiteUrl", c.websiteUrl ?: JSONObject.NULL)
-            obj.put("receivedAt", c.receivedAt)
-            obj.put("expiresAt", c.expiresAt ?: JSONObject.NULL)
-            obj.put("isUsed", c.isUsed)
-            obj.put("isArchived", c.isArchived)
-            obj.put("isDeleted", c.isDeleted)
-            obj.put("notes", c.notes ?: JSONObject.NULL)
-            obj.put("confidence", c.confidence)
-            obj.put("isPending", c.isPending)
-            obj.put("createdAt", c.createdAt)
-            obj.put("updatedAt", c.updatedAt)
-            couponsArray.put(obj)
-        }
-        root.put("coupons", couponsArray)
-
-        val logsArray = JSONArray()
-        usageLogs.forEach { l ->
-            val obj = JSONObject()
-            obj.put("id", l.id)
-            obj.put("couponId", l.couponId)
-            obj.put("amountUsed", l.amountUsed)
-            obj.put("balanceAfter", l.balanceAfter)
-            obj.put("usedAt", l.usedAt)
-            obj.put("note", l.note ?: JSONObject.NULL)
-            logsArray.put(obj)
-        }
-        root.put("usageLogs", logsArray)
-        return root
-    }
+        usageLogs: List<UsageLogEntity>,
+        includeRawSms: Boolean = true
+    ): JSONObject = BackupCodec.encode(coupons, usageLogs, includeRawSms)
 
     /**
-     * כותב את התוכן לתיקיית ההורדות. מחזיר את שם הקובץ, או null בכישלון.
-     *
-     * API 29+: MediaStore (Scoped Storage) — ללא צורך בהרשאה.
-     * API 26–28: כתיבה ישירה עם הרשאת WRITE_EXTERNAL_STORAGE (maxSdk 28).
+     * כותב גיבוי ל-[uri] שהתקבל מ-ACTION_CREATE_DOCUMENT.
      */
-    private fun writeToDownloads(fileName: String, content: String): String? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, MIME_JSON)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+    suspend fun exportToUri(uri: Uri, includeRawSms: Boolean): ExportResult = withContext(Dispatchers.IO) {
+        val json = try {
+            buildSnapshot(includeRawSms)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "export snapshot failed: ${e.javaClass.simpleName}")
+            return@withContext ExportResult.Failure("קריאת הנתונים לגיבוי נכשלה")
+        }
+        val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
+        val couponCount = json.getJSONArray("coupons").length()
+        val logCount = json.getJSONArray("usageLogs").length()
+
+        try {
+            // "wt" — כתיבה עם קיצוץ, כדי שקובץ קיים שנבחר שוב לא יישאר עם זנב ישן
+            val stream = context.contentResolver.openOutputStream(uri, "wt")
+                ?: return@withContext failAndCleanup(uri, "לא ניתן לפתוח את הקובץ לכתיבה")
+            stream.use { out ->
+                out.write(bytes)
+                out.flush()
             }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return null
-            resolver.openOutputStream(uri)?.use { out ->
-                out.write(content.toByteArray(Charsets.UTF_8))
-            } ?: return null
-            fileName
-        } else {
-            @Suppress("DEPRECATION")
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOWNLOADS
-            )
-            downloadsDir.mkdirs()
-            val file = File(downloadsDir, fileName)
-            file.writeText(content)
-            file.name
+        } catch (e: CancellationException) {
+            deletePartial(uri)
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "export write failed: ${e.javaClass.simpleName}")
+            return@withContext failAndCleanup(uri, "כתיבת קובץ הגיבוי נכשלה")
+        }
+
+        prefs.saveLastBackupTimestamp(System.currentTimeMillis())
+        Log.i(TAG, "export ok: coupons=$couponCount logs=$logCount")
+        ExportResult.Success(couponCount, logCount)
+    }
+
+    private fun failAndCleanup(uri: Uri, message: String): ExportResult {
+        deletePartial(uri)
+        return ExportResult.Failure(message)
+    }
+
+    /** ניקוי קובץ חלקי — רק אם הספק תומך במחיקה; כישלון מחיקה לא מסתיר את השגיאה המקורית. */
+    private fun deletePartial(uri: Uri) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, uri)
+        } catch (e: Exception) {
+            Log.w(TAG, "partial export cleanup not possible: ${e.javaClass.simpleName}")
         }
     }
 }
