@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -11,21 +13,42 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// חתימת release: הפרטים נקראים מ-keystore.properties בשורש הפרויקט (לא נכנס לגיט — ראה .gitignore).
+// בלי הקובץ, assembleRelease בונה APK לא חתום. הוראות: docs/RELEASE.md
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.cupons.sms"
-    compileSdk = 35
+    // Android 16 (API 36). מותקנת פלטפורמת android-36.1 — לכן גרסה משנית 1.
+    compileSdk = 36
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.cupons.sms"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -66,6 +89,11 @@ android {
             isIncludeAndroidResources = true // נדרש ל-Robolectric (גישה למשאבים)
         }
     }
+}
+
+// שם קובץ הפלט: Qponix-<גרסה>-release.apk (נוח להעלאה ל-GitHub Releases)
+base {
+    archivesName = "Qponix-${android.defaultConfig.versionName}"
 }
 
 dependencies {

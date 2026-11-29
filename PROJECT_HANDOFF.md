@@ -7,10 +7,42 @@
 
 Android app (Hebrew, RTL, fully offline) for managing digital coupons / gift cards received via SMS and WhatsApp.
 Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hilt 2.52, DataStore, WorkManager.
-Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
+Package `com.cupons.sms`, minSdk 26, targetSdk 36 (compileSdk 36.1), AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ ALL PHASES (0, 0b, 1, 2) COMPLETE
+## Current effort — Release outside Google Play (2026-11-29) 🔄 IN PROGRESS
+
+Requested by the user: publish the app. Google Play allows `READ_SMS` / `RECEIVE_SMS` only for the default SMS
+app, and coupon management is not a permitted exception, so automatic SMS scanning cannot ship on Play.
+Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring-shamir-8df616`), based on
+`origin/main` @ 404d869 (after PR #4). Local commits only; no push/PR until the user asks.
+
+**Status:** `testDebugUnitTest` **315/315** · `assembleDebug` + `assembleRelease` SUCCESS · lint 0 errors.
+
+### Decisions (user, 2026-11-29)
+- **R1 — Channel:** the full app (automatic SMS + WhatsApp) is distributed outside Play — GitHub Releases first,
+  F-Droid / Samsung Galaxy Store later. A limited Play version (no SMS permissions) is optional, later, and would
+  use a separate package name (e.g. `com.cupons.sms.lite`); `com.cupons.sms` stays with the full app.
+
+### Step 1 — what changed (build ready for release)
+- `compileSdk` 36 + `compileSdkMinor = 1` (installed platform is `android-36.1`), `targetSdk` 36 (Android 16).
+  API 36 review: edge-to-edge already on (`enableEdgeToEdge`), no `onBackPressed`, no orientation lock — no code
+  changes needed. Robolectric stays pinned to SDK 34.
+- Release signing from `keystore.properties` at the project root (git-ignored; template
+  `keystore.properties.example`). Without it `assembleRelease` produces an unsigned APK.
+- Output file name `Qponix-<versionName>-<buildType>.apk` (`base.archivesName`).
+- `docs/RELEASE.md`: creating/backing up the key, signed build, `apksigner verify`, GitHub Release, install
+  instructions, Android developer verification (2027 global), other stores.
+
+### Exact next step
+1. **User:** create the signing key and `keystore.properties` (`docs/RELEASE.md` §1) — the password stays with the user.
+2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
+   backup export/import, language switch).
+3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
+
+---
+
+## Previous effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ ALL PHASES (0, 0b, 1, 2) COMPLETE (merged as PR #4)
 
 Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
 (git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).

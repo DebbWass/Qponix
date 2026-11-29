@@ -4,6 +4,12 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Changed — Ready for release outside Google Play (2026-11-29)
+- Targets Android 16 (`targetSdk` 36, `compileSdk` 36.1).
+- Release builds are signed from a local `keystore.properties` (never committed; see `keystore.properties.example`).
+- APK file name: `Qponix-<version>-release.apk`.
+- New `docs/RELEASE.md`: signing key, signed build, GitHub Releases, install instructions, other stores.
+
 ### Added — English coupon messages and US-style dates (2026-11-29)
 - Month-first dates: `12/31/2026` is now read as 31 December (was rejected). An ambiguous date like `05/06/2027`
   is decided by other dates in the message, Hebrew text (always day/month), the sender's remembered order, which
