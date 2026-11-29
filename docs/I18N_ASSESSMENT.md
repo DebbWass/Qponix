@@ -187,7 +187,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| English-system users flip to English UI after update | High (surprise for existing users) | One-time Hebrew pin for upgrades (§2.4) |
+| English-system users flip to English UI after update | Accepted (decision 2: follow phone language) | Clear Settings picker; mention in release notes |
 | Notifications in wrong language on API < 33 | Medium | Localized context in `NotificationHelper`; Robolectric tests at SDK 30/33 |
 | Persisted Hebrew values (`ידני`, `תיקון יתרה`) | Medium (statistics/backup compatibility) | Keep stored values, localize only at display |
 | MM/DD misread in English messages | Medium (wrong expiry → wrong tab/notification) | Ambiguous → pending; impossible-day-first → month-first |
@@ -202,7 +202,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
 | **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
-| **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix, upgrade Hebrew pin | English available | 2.5–3.5 days |
+| **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix (no upgrade pin — decision 2) | English available | 2.5–3.5 days |
 | **2 — English messages** | Regression pins, textual dates, MM/DD policy, more labels/blacklist | Better English coupon detection | 1.5–2 days |
 | **3 — Parser lexicons + normalization** | Lexicon split, digit/bidi normalization | None (robustness) | 1–1.5 days |
 | **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
@@ -218,8 +218,9 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 **Decisions taken:**
 1. ✅ **Languages (29/11/2026): Hebrew and English only**, for both UI and message parsing. Phase 4 (Arabic/Russian) is out of scope for now; the lexicon split in Phase 3 stays optional and is done only if it simplifies the English work.
 
+2. ✅ **Default language (29/11/2026): follow the phone language** — for new and existing users alike; no one-time Hebrew pin. English-system phones get the English UI after the update; every other system language (including Hebrew) gets Hebrew, because `values/` (default resources) is Hebrew. Users can override in the Settings picker (and on Android 13+ in the system "App languages" screen). Release notes should mention the change.
+
 **Decisions still needed from the user before implementation:**
-2. Existing users with an English phone: keep Hebrew (recommended) or follow the system?
 3. Hebrew copy convention: feminine / masculine / neutral phrasing.
 4. English dates: accept the "ambiguous → pending" MM/DD policy?
 5. Which message languages matter, and can the user provide real sample messages for them?
