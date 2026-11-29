@@ -287,7 +287,7 @@ Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offl
 
 ## 5. Phased plan
 
-**Status (29/11/2026): Phase 0 ✅ and Phase 0b ✅ done** — see "what was done" below. Next: Phase 1 (English UI).
+**Status (29/11/2026): Phases 0 ✅, 0b ✅ and 1 ✅ done** — see "what was done" below. Next: Phase 2 (English messages + month-first dates).
 
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
@@ -335,6 +335,30 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
   forms. Known limitation: Hebrew plural forms ("יומיים") follow the *system* language's plural rules, so on a
   non-Hebrew system they show "2 ימים" (correct on Hebrew phones; English phones will get English UI in Phase 1).
 - Tests: 274/274 (`GenderedTest` 5, `GenderedResourcesTest` 4 incl. a source scan, `AppPreferencesTest` +1).
+
+### Phase 1 — what was done (English UI)
+
+- `res/values-en/` mirrors every Hebrew file (no gender selects); `bools.xml`: `gender_selectable` and `ui_is_rtl`
+  false in English. Language names are endonyms (`עברית` / `English`, untranslatable).
+- Per-app language: AppCompat 1.7.0 (`MainActivity : AppCompatActivity`, theme `Theme.AppCompat.Light.NoActionBar`),
+  `AppLocalesMetadataHolderService` with `autoStoreLocales`, `res/xml/locales_config.xml` (he, en) —
+  the Android 13+ "App languages" screen works too. `util/AppLanguage` (+ `AppLanguageController` for tests).
+- Settings → "תצוגה / Display": language chips (Phone language / עברית / English) above the gender chips.
+- Layout direction: forced RTL removed; `MainActivity` uses `R.bool.ui_is_rtl` of the resolved UI language, so a
+  phone in a third language (Hebrew fallback UI) is still RTL.
+- Notifications: `AppLanguage.localizedContext` (SharedPreferences mirror of the choice, API < 33 only);
+  channel names re-registered on every `MainActivity` start; business name and code wrapped with `BidiFormatter`.
+- Content direction (§2.6): `ContentDirection` (`TextDirection.Content`) on SMS body, business/sender names, notes,
+  usage notes, keywords, statistics merchants. Found on the emulator: without it the Hebrew SMS was scrambled in
+  the English screen.
+- Stored markers shown in the UI language: `displaySender` ("ידני" → "Manual"), `displayUsageNote`
+  ("תיקון יתרה" prefix → "Balance correction"). Stored values unchanged.
+- `bundle { language { enableSplit = false } }` — otherwise Play would strip English from Hebrew devices.
+- Settings "enter" chevron is now auto-mirrored (it pointed the wrong way in RTL).
+- Verified on the emulator (API 35, English system): phone language → English LTR; Hebrew SMS detected and shown
+  correctly in the English UI; in-app switch to Hebrew is immediate (RTL, gender section, "יומיים"); English
+  notification + English channel names.
+- Tests: 286/286 (`EnglishUiTest` 6, `AppLanguageTest` 5, `SettingsViewModelTest` +1).
 
 ## 6. Recommendation and first step
 

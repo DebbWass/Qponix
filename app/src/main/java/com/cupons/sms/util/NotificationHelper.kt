@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.text.BidiFormatter
 import com.cupons.sms.R
 import com.cupons.sms.ui.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,6 +57,19 @@ class NotificationHelper @Inject constructor(
         const val CHANNEL_NEW      = "new_coupon"
     }
 
+    /**
+     * משאבים בשפת האפליקציה — ההתראות נבנות מה-Application context (גם מ-Receiver / Worker),
+     * שב-API < 33 לא מקבל את השפה שנבחרה (ראה [AppLanguage.localizedContext]).
+     */
+    private val res: Context get() = AppLanguage.localizedContext(context)
+
+    /**
+     * בידוד כיווניות לתוכן מההודעה (שם עסק / קוד) בתוך משפט בשפת הממשק — שם עסק בעברית
+     * בתוך משפט באנגלית (או להפך) לא "יגרור" את הפיסוק והמספרים למקום הלא נכון.
+     */
+    private fun isolate(value: String): String =
+        BidiFormatter.getInstance(res.resources.getBoolean(R.bool.ui_is_rtl)).unicodeWrap(value)
+
     fun createChannels() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
@@ -63,20 +77,20 @@ class NotificationHelper @Inject constructor(
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_EXPIRY,
-                context.getString(R.string.notif_channel_expiry_name),
+                res.getString(R.string.notif_channel_expiry_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = context.getString(R.string.notif_channel_expiry_desc)
+                description = res.getString(R.string.notif_channel_expiry_desc)
             }
         )
 
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_NEW,
-                context.getString(R.string.notif_channel_new_name),
+                res.getString(R.string.notif_channel_new_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = context.getString(R.string.notif_channel_new_desc)
+                description = res.getString(R.string.notif_channel_new_desc)
             }
         )
     }
@@ -97,10 +111,10 @@ class NotificationHelper @Inject constructor(
     }
 
     fun notifyExpiringSoon(couponCode: String, merchantName: String?, daysLeft: Int, notifId: Int) {
-        val merchant = merchantName ?: context.getString(R.string.notif_expiry_default_merchant)
-        val title    = context.getString(R.string.notif_expiry_title)
-        val days     = context.resources.getQuantityString(R.plurals.days_count, daysLeft, daysLeft)
-        val text     = context.getString(R.string.notif_expiry_text, merchant, couponCode, days)
+        val merchant = merchantName ?: res.getString(R.string.notif_expiry_default_merchant)
+        val title    = res.getString(R.string.notif_expiry_title)
+        val days     = res.resources.getQuantityString(R.plurals.days_count, daysLeft, daysLeft)
+        val text     = res.getString(R.string.notif_expiry_text, isolate(merchant), isolate(couponCode), days)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_EXPIRY)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -112,7 +126,7 @@ class NotificationHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             // במסך נעול — בלי קוד המימוש
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_EXPIRY, title, context.getString(R.string.notif_expiry_public, days)))
+            .setPublicVersion(publicVersion(CHANNEL_EXPIRY, title, res.getString(R.string.notif_expiry_public, days)))
             .build()
 
         safeNotify(notifId, notification)
@@ -128,14 +142,14 @@ class NotificationHelper @Inject constructor(
         notifId: Int,
         gender: GrammaticalGender = GrammaticalGender.OTHER
     ) {
-        val merchant = merchantName ?: context.getString(R.string.notif_new_default_merchant)
+        val merchant = merchantName ?: res.getString(R.string.notif_new_default_merchant)
         val title = when (notice) {
-            NewCouponNotice.NEW     -> context.getString(R.string.notif_new_title)
-            NewCouponNotice.PENDING -> context.getString(R.string.notif_pending_title)
+            NewCouponNotice.NEW     -> res.getString(R.string.notif_new_title)
+            NewCouponNotice.PENDING -> res.getString(R.string.notif_pending_title)
         }
         val text = when (notice) {
-            NewCouponNotice.NEW     -> context.getString(R.string.notif_new_text, merchant, couponCode)
-            NewCouponNotice.PENDING -> context.getString(R.string.notif_pending_text, merchant, couponCode)
+            NewCouponNotice.NEW     -> res.getString(R.string.notif_new_text, isolate(merchant), isolate(couponCode))
+            NewCouponNotice.PENDING -> res.getString(R.string.notif_pending_text, isolate(merchant), isolate(couponCode))
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_NEW)
@@ -146,7 +160,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_NEW, title, Gendered.apply(context.getString(R.string.notif_new_public), gender)))
+            .setPublicVersion(publicVersion(CHANNEL_NEW, title, Gendered.apply(res.getString(R.string.notif_new_public), gender)))
             .build()
 
         safeNotify(notifId, notification)

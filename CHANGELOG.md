@@ -4,6 +4,18 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Added — English UI and in-app language choice (2026-11-29)
+- Full English translation (`values-en`). The app follows the phone language by default (English phone → English,
+  any other language → Hebrew); Settings → "תצוגה / Display" → language: Phone language / עברית / English.
+  On Android 13+ the system "App languages" screen works as well.
+- Coupons and messages are never translated: a Hebrew SMS is shown as received, with correct right-to-left reading
+  inside the English screen (and English content inside the Hebrew screen).
+- Layout direction follows the app language (Hebrew RTL, English LTR); previously RTL was forced.
+- Notifications and notification channel names follow the app language (also on Android 8–12).
+- Stored labels "ידני" and "תיקון יתרה" are shown as "Manual" / "Balance correction" in English (data unchanged).
+- App bundles keep both languages (no language split).
+- New dependency: `androidx.appcompat` 1.7.0 (per-app language on Android 8–12). 286 JVM tests.
+
 ### Added — Selectable Hebrew addressing: male / female / neutral (2026-11-29)
 - Settings → "תצוגה" → "פנייה בממשק": זכר / נקבה / אחר (ניטרלי). Default: neutral phrasing. Applies immediately to
   every screen, message and the new-coupon lock-screen notification text; stored in DataStore.

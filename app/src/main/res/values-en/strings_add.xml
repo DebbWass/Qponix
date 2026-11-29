@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="add_title">Qponix — Add coupon</string>
+    <string name="add_subtitle">Enter the coupon details manually</string>
+    <string name="add_back">Back</string>
+    <string name="add_code_label">Coupon code *</string>
+    <string name="add_code_placeholder">e.g. SUMMER2026</string>
+    <string name="add_section_business">Business details</string>
+    <string name="add_merchant_label">Business name</string>
+    <string name="add_merchant_placeholder">e.g. Zara</string>
+    <string name="add_website_label">Website</string>
+    <string name="add_section_coupon">Coupon details</string>
+    <string name="add_amount_label">Amount (₪)</string>
+    <string name="add_expiry_label">Expiry date</string>
+    <string name="add_section_notes">Notes</string>
+    <string name="add_notes_placeholder">More notes…</string>
+    <string name="add_save">Save coupon</string>
+
+    <string name="add_error_code_required">Coupon code is required</string>
+    <string name="add_error_invalid_url">Invalid address (e.g. shop.co.il)</string>
+    <string name="add_error_save_failed">Saving failed — please try again</string>
+</resources>

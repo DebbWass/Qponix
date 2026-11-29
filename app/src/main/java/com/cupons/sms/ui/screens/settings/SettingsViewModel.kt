@@ -7,6 +7,8 @@ import com.cupons.sms.R
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsParser
+import com.cupons.sms.util.AppLanguageController
+import com.cupons.sms.util.AppLanguageOption
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.ExportResult
 import com.cupons.sms.util.GrammaticalGender
@@ -53,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val dao          : CouponDao,
     private val smsParser    : SmsParser,
     private val systemAccess : SystemAccess,
+    private val appLanguage  : AppLanguageController,
     @DefaultDispatcher private val computeDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -82,6 +85,16 @@ class SettingsViewModel @Inject constructor(
         started      = SharingStarted.WhileSubscribed(5_000),
         initialValue = GrammaticalGender.OTHER
     )
+
+    /** שפת הממשק — לפי הטלפון / עברית / אנגלית. שינוי יוצר את המסך מחדש (AppCompat). */
+    private val _language = MutableStateFlow(appLanguage.current())
+    val language: StateFlow<AppLanguageOption> = _language.asStateFlow()
+
+    fun setLanguage(option: AppLanguageOption) {
+        if (option == _language.value) return
+        _language.value = option
+        appLanguage.set(option)
+    }
 
     fun setGrammaticalGender(gender: GrammaticalGender) {
         viewModelScope.launch { prefs.setGrammaticalGender(gender) }

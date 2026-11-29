@@ -5,6 +5,8 @@ import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.testutil.MainDispatcherRule
+import com.cupons.sms.util.AppLanguageController
+import com.cupons.sms.util.AppLanguageOption
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.ExportResult
 import com.cupons.sms.util.ImportManager
@@ -39,13 +41,21 @@ class SettingsViewModelTest {
     private val smsParser: SmsParser = mockk(relaxed = true)
     private val systemAccess: SystemAccess = mockk()
 
+    /** fake לשפת הממשק — רושם את הבחירות */
+    private val language = object : AppLanguageController {
+        var value = AppLanguageOption.SYSTEM
+        val calls = mutableListOf<AppLanguageOption>()
+        override fun current() = value
+        override fun set(option: AppLanguageOption) { calls += option; value = option }
+    }
+
     private fun buildVm(): SettingsViewModel {
         every { prefs.notificationsEnabled } returns flowOf(true)
         every { prefs.newCouponNotificationsEnabled } returns flowOf(true)
         every { prefs.notificationDaysBefore } returns flowOf(3)
         every { prefs.whatsappEnabled } returns flowOf(false)
         every { prefs.lastBackupTimestamp } returns flowOf(0L)
-        return SettingsViewModel(prefs, exportManager, importManager, dao, smsParser, systemAccess, mainDispatcherRule.dispatcher)
+        return SettingsViewModel(prefs, exportManager, importManager, dao, smsParser, systemAccess, language, mainDispatcherRule.dispatcher)
     }
 
     @Test
@@ -127,5 +137,17 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         io.mockk.coVerify(exactly = 1) { prefs.setNewCouponNotificationsEnabled(false) }
         io.mockk.coVerify(exactly = 0) { prefs.setNotificationsEnabled(any()) }
+    }
+
+    @Test
+    fun `language picker starts from the current language and delegates changes once`() = runTest {
+        language.value = AppLanguageOption.ENGLISH
+        val vm = buildVm()
+        assertEquals(AppLanguageOption.ENGLISH, vm.language.value)
+
+        vm.setLanguage(AppLanguageOption.ENGLISH)       // ללא שינוי — לא יוצר את המסך מחדש
+        vm.setLanguage(AppLanguageOption.HEBREW)
+        assertEquals(listOf(AppLanguageOption.HEBREW), language.calls)
+        assertEquals(AppLanguageOption.HEBREW, vm.language.value)
     }
 }

@@ -79,7 +79,12 @@ All UI text is in **Hebrew** and lives in string resources: `res/values/strings.
 `stringResource`, a test enforces it); ViewModels and `util/` return `UiText` (`util/UiText.kt`: resource ID +
 args, resolved in the UI), never a resolved `String`. Coupon content (code, sender, message text, currency) and stored
 markers (`Coupon.MANUAL_SENDER`, `CouponRepositoryImpl.CORRECTION_PREFIX`) are data — never translate them.
-RTL is currently forced in `MainActivity`. Date format: `dd/MM/yyyy` (numeric patterns use `Locale.ROOT`).
+English UI lives in `res/values-en/` (every key must exist there — `EnglishUiTest` and lint `MissingTranslation`
+enforce it). UI language: phone language by default, or the in-app picker (`util/AppLanguage`, AppCompat per-app
+locales; `MainActivity` is an `AppCompatActivity`). Layout direction follows the *resolved* UI language
+(`R.bool.ui_is_rtl`), not the system. Text that shows message/user content (SMS body, business/sender name, notes,
+keywords) uses `style = ….merge(ContentDirection)` so Hebrew content reads correctly in the English UI and vice versa.
+Date format: `dd/MM/yyyy` in both languages (numeric patterns use `Locale.ROOT`).
 Currency default: `₪`. Multi-language plan and decisions: `docs/I18N_ASSESSMENT.md`.
 Hebrew addressing is user-selectable (male / female / neutral, default neutral): a string that addresses the user
 is written as ICU `{gender, select, male {…} female {…} other {…}}` (`other` = neutral phrasing); format args inside

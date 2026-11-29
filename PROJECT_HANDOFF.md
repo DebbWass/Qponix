@@ -10,13 +10,13 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ PHASES 0 + 0b COMPLETE
+## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ PHASES 0 + 0b + 1 COMPLETE
 
 Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
 (git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).
 Local commits only; no push/PR until the user asks. Full plan, options and risks: `docs/I18N_ASSESSMENT.md`.
 
-**Status:** `testDebugUnitTest` **274/274** · `assembleDebug` SUCCESS · lint 0 errors (41 warnings).
+**Status:** `testDebugUnitTest` **286/286** · `assembleDebug` SUCCESS · lint 0 errors (42 warnings).
 
 ### Decisions (user, 2026-11-29)
 - **I1 — Languages:** Hebrew and English only (UI and message parsing). Arabic/Russian out of scope for now.
@@ -54,14 +54,29 @@ Local commits only; no push/PR until the user asks. Full plan, options and risks
   three forms. Limitation: Hebrew plural forms follow the system language's plural rules ("2 ימים" on a
   non-Hebrew system; "יומיים" on Hebrew phones — covered by an `iw` unit test).
 
-### Manual QA (phase 0 + 0b)
+### Phase 1 — what changed (English UI)
+- `res/values-en/*` (complete), `bools.xml` (`gender_selectable`, `ui_is_rtl`), `res/xml/locales_config.xml`.
+- AppCompat 1.7.0: `MainActivity : AppCompatActivity`, AppCompat theme, `AppLocalesMetadataHolderService`
+  (autoStoreLocales), `android:localeConfig`. `util/AppLanguage` + `AppLanguageController` (Hilt @Binds).
+- Settings: language chips; `SettingsViewModel.language` / `setLanguage`.
+- Direction from `R.bool.ui_is_rtl` (forced RTL removed). `ContentDirection` on all content texts.
+- `NotificationHelper`: localized context (API < 33 mirror), BidiFormatter isolation; channels re-created in
+  `MainActivity.onCreate`. `ui/components/CouponText.kt`: `displaySender`, `displayName`, `displayUsageNote`.
+- `bundle.language.enableSplit = false`. Auto-mirrored chevron in Settings.
+- Tests: `EnglishUiTest` (6), `AppLanguageTest` (5), `SettingsViewModelTest` +1 (fake `AppLanguageController`).
+- Emulator (API 35, English system): English LTR by default; Hebrew SMS shown correctly in English UI (bug found
+  and fixed: needed `ContentDirection`); switch to Hebrew immediate; English notification + channel names.
+- Not verified: a device on Android 8–12 (the `localizedContext` path is unit-tested only).
+
+### Manual QA (phases 0 + 0b + 1)
+- Android 8–12 device: pick English in-app → screens and a new-coupon notification are in English.
 - On a device in Hebrew: every screen, dialog, snackbar, toast and notification reads as before (except the
   corrected plurals). Settings slider: "יום אחד" / "יומיים" / "5 ימים".
 
 ### Exact next step
-Ask the user before continuing. Next planned phase: **1 — English UI** (`values-en`, remove forced RTL,
-AppCompat per-app language + picker, notification locale fix, bidi isolation), then **2 — English messages +
-month-first dates** (regression tests first).
+Ask the user before continuing. Next planned phase: **2 — English messages + month-first dates**
+(`docs/I18N_ASSESSMENT.md` §3.2–3.3; regression tests in `SmsParserRegressionTest` first; real English sample
+messages from the user would help).
 
 ---
 

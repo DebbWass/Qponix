@@ -35,6 +35,9 @@
     <string name="error_invalid_amount">סכום לא תקין (לדוגמה 99.95)</string>
     <string name="error_invalid_date">תאריך לא תקין (DD/MM/YYYY)</string>
 
+    <!-- סימונים שמורים (נתון קבוע ב-DB), מוצגים בשפת הממשק -->
+    <string name="sender_manual">ידני</string>
+
     <plurals name="days_count">
         <item quantity="one">יום אחד</item>
         <item quantity="two">יומיים</item>

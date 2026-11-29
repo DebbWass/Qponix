@@ -41,6 +41,10 @@ import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.Money
 import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.ui.components.DateInputField
+import com.cupons.sms.ui.components.ContentDirection
+import com.cupons.sms.ui.components.displayName
+import com.cupons.sms.ui.components.displaySender
+import com.cupons.sms.ui.components.displayUsageNote
 import com.cupons.sms.ui.components.millisToDateString
 import com.cupons.sms.util.InputParsing
 import com.cupons.sms.util.SafeUrl
@@ -182,9 +186,9 @@ private fun CouponDetailPage(
                     title = {
                         Column {
                             Text(
-                                text = uiState.coupon?.merchantName
-                                    ?: uiState.coupon?.sender
+                                text = uiState.coupon?.displayName()
                                     ?: appStringResource(R.string.detail_title),
+                                style      = LocalTextStyle.current.merge(ContentDirection),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize   = 18.sp,
                                 color      = Color.White
@@ -385,7 +389,7 @@ private fun MainInfoCard(
             Spacer(Modifier.height(12.dp))
 
             // ─── פרטים ───
-            InfoRow(icon = Icons.Default.Person,    label = appStringResource(R.string.detail_sender),  value = coupon.sender)
+            InfoRow(icon = Icons.Default.Person,    label = appStringResource(R.string.detail_sender),  value = displaySender(coupon.sender))
 
             val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT)
             InfoRow(icon = Icons.Default.DateRange, label = appStringResource(R.string.detail_received), value = sdf.format(Date(coupon.receivedAt)))
@@ -449,7 +453,7 @@ private fun InfoRow(
         Icon(icon, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text = "$label: ", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-        Text(text = value, color = valueColor, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+        Text(text = value, color = valueColor, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium.merge(ContentDirection))
     }
 }
 
@@ -591,7 +595,7 @@ private fun OriginalSmsSection(body: String) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Text(text = body, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Text(text = body, style = MaterialTheme.typography.bodyMedium.merge(ContentDirection), color = TextSecondary)
         }
     }
 }
@@ -632,8 +636,8 @@ private fun UsageLogItem(log: UsageLog, currency: String) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text  = log.note,
-                            style = MaterialTheme.typography.bodySmall,
+                            text  = displayUsageNote(log.note),
+                            style = MaterialTheme.typography.bodySmall.merge(ContentDirection),
                             color = PrimaryGreenLight
                         )
                     }

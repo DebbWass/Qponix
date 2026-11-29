@@ -152,7 +152,7 @@ fun CouponCard(
                             Spacer(Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text  = coupon.merchantName ?: coupon.sender,
+                                    text  = coupon.displayName(),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         textDirection = TextDirection.Content,
                                         color         = TextPrimary

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications — the code and business name come from the message and are not translated -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="notif_channel_expiry_name">Coupon expiry</string>
+    <string name="notif_channel_expiry_desc">Reminder before a coupon expires</string>
+    <string name="notif_channel_new_name">New coupon</string>
+    <string name="notif_channel_new_desc">A new or pending coupon was found in an SMS or WhatsApp message</string>
+
+    <string name="notif_expiry_default_merchant">Coupon</string>
+    <string name="notif_expiry_title">Coupon about to expire</string>
+    <string name="notif_expiry_text">%1$s — code: %2$s expires in %3$s</string>
+    <string name="notif_expiry_public">A coupon expires in %1$s</string>
+
+    <string name="notif_new_default_merchant">Unknown sender</string>
+    <string name="notif_new_title">New coupon!</string>
+    <string name="notif_pending_title">Coupon waiting for your approval</string>
+    <string name="notif_new_text">%1$s — code: %2$s</string>
+    <string name="notif_pending_text">%1$s — code: %2$s. Approve or reject it in the app</string>
+    <string name="notif_new_public">Open Qponix for details</string>
+</resources>

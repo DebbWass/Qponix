@@ -2,7 +2,8 @@
 
 The Qponix Android app is getting **multi-language support (Hebrew + English)**. The assessment and all user
 decisions are in `docs/I18N_ASSESSMENT.md`. **Phase 0 (all UI strings moved to resources, `UiText` in
-ViewModels) and Phase 0b (selectable Hebrew addressing male/female/neutral) are complete** and committed locally. Work in the git worktree
+ViewModels), Phase 0b (selectable Hebrew addressing male/female/neutral) and Phase 1 (English UI + in-app
+language picker) are complete** and committed locally. Work in the git worktree
 `D:\AI_Agents\CuponsSMS\.claude\worktrees\gallant-ramanujan-41f486`
 (branch `claude/gallant-ramanujan-41f486`). **Talk to the user in Hebrew.**
 
@@ -13,7 +14,7 @@ ViewModels) and Phase 0b (selectable Hebrew addressing male/female/neutral) are 
    dates, §5 phased plan).
 2. `git status` and `git log --oneline -10` — the last commits should be the assessment docs and phase 0.
 3. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **274/274** tests, `assembleDebug` SUCCESS, lint **0 errors**.
+   Expected: **286/286** tests, `assembleDebug` SUCCESS, lint **0 errors**.
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -21,8 +22,9 @@ ViewModels) and Phase 0b (selectable Hebrew addressing male/female/neutral) are 
 
 - Phase 0 ✅ — strings in `res/values/strings*.xml` (Hebrew default), `util/UiText`, plurals, `Locale.ROOT` dates.
 - Phase 0b ✅ — `util/Gendered.kt` (ICU `select`, `appStringResource`), Settings "פנייה בממשק", default neutral.
-- Next (ask the user first): **1** English UI (`values-en` without gender selects, `gender_selectable=false`,
-  remove forced RTL, AppCompat per-app language + picker) → **2** English messages + month-first dates.
+- Phase 1 ✅ — `values-en`, `util/AppLanguage` (AppCompat per-app locales), Settings language chips, direction from
+  `R.bool.ui_is_rtl`, `ContentDirection` for message content, localized notifications.
+- Next (ask the user first): **2** English messages + month-first dates (I18N_ASSESSMENT §3.2–3.3, tests first).
 - Remaining (user's choice): push the branch / open a PR to `main`; device Manual QA in `PROJECT_HANDOFF.md`.
 
 ## Rules
@@ -30,6 +32,7 @@ ViewModels) and Phase 0b (selectable Hebrew addressing male/female/neutral) are 
 - No new hard-coded UI text in Kotlin: `appStringResource` in composables (never raw `stringResource`), `UiText`
   from ViewModels/`util/`. Strings that address the user use `{gender, select, male {…} female {…} other {…}}`.
 - Coupon content and stored markers (`Coupon.MANUAL_SENDER`, `CORRECTION_PREFIX`, currency) are data — never translate.
+- Every new string needs a `values-en` entry too (`EnglishUiTest` fails otherwise). Content texts use `ContentDirection`.
 - One change at a time: implement → regression tests → `testDebugUnitTest` green → `assembleDebug` →
   lint 0 errors → update `PROJECT_HANDOFF.md`, this file, `CHANGELOG.md`, `docs/TESTING.md`,
   `docs/TECH_SPEC.md`, `docs/I18N_ASSESSMENT.md` → local commit.

@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,6 +41,7 @@ import com.cupons.sms.R
 import com.cupons.sms.util.NotificationHelper
 import com.cupons.sms.util.NotificationStatus
 import com.cupons.sms.ui.theme.*
+import com.cupons.sms.util.AppLanguageOption
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.GrammaticalGender
 import java.text.SimpleDateFormat
@@ -58,6 +60,7 @@ fun SettingsScreen(
     val backupState by viewModel.backupState.collectAsStateWithLifecycle()
     val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
     val selectedGender by viewModel.grammaticalGender.collectAsStateWithLifecycle()
+    val selectedLanguage by viewModel.language.collectAsStateWithLifecycle()
 
     // מצב אפקטיבי מתרענן בכל חזרה למסך — משקף שלילה/ביטול מאוחרים בהגדרות המערכת
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSystemStatus() }
@@ -159,9 +162,11 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            // ─── סקשן תצוגה: לשון הפנייה (רק בממשק העברי) ───
-            if (context.resources.getBoolean(R.bool.gender_selectable)) {
-                SettingsSection(title = appStringResource(R.string.settings_section_display), icon = Icons.Default.Person) {
+            // ─── סקשן תצוגה: שפה + לשון הפנייה (הפנייה רק בממשק העברי) ───
+            SettingsSection(title = appStringResource(R.string.settings_section_display), icon = Icons.Default.Language) {
+                LanguageSelector(selected = selectedLanguage, onSelect = viewModel::setLanguage)
+                if (context.resources.getBoolean(R.bool.gender_selectable)) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 8.dp))
                     GenderSelector(selected = selectedGender, onSelect = viewModel::setGrammaticalGender)
                 }
             }
@@ -490,6 +495,37 @@ fun SettingsScreen(
 
 // ─── רכיבי עזר ───
 
+/** בחירת שפת הממשק: לפי הטלפון / עברית / English (שמות השפות תמיד בשפתן) */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageSelector(selected: AppLanguageOption, onSelect: (AppLanguageOption) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(appStringResource(R.string.settings_language_title), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(appStringResource(R.string.settings_language_sub), color = TextSecondary, fontSize = 12.sp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            listOf(
+                AppLanguageOption.SYSTEM  to R.string.settings_language_system,
+                AppLanguageOption.HEBREW  to R.string.language_name_hebrew,
+                AppLanguageOption.ENGLISH to R.string.language_name_english
+            ).forEach { (option, label) ->
+                FilterChip(
+                    selected = selected == option,
+                    onClick  = { onSelect(option) },
+                    label    = { Text(appStringResource(label)) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PrimaryGreen,
+                        selectedLabelColor     = Color.White,
+                        labelColor             = TextSecondary
+                    )
+                )
+            }
+        }
+    }
+}
+
 /** בחירת לשון הפנייה: זכר / נקבה / אחר (ניטרלי) */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -656,7 +692,7 @@ private fun SettingsActionRow(
         }
         IconButton(onClick = onClick) {
             Icon(
-                Icons.Default.ChevronRight,
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = appStringResource(R.string.action_enter),
                 tint = TextSecondary
             )

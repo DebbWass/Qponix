@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cupons.sms.R
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -168,7 +169,7 @@ fun StatisticsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(merchant.merchant, color = TextPrimary, fontSize = 13.sp)
+                                    Text(merchant.merchant, color = TextPrimary, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection))
                                     Text(appPluralStringResource(R.plurals.stats_times_count, merchant.usageCount, merchant.usageCount),
                                         color = TextSecondary, fontSize = 12.sp)
                                 }

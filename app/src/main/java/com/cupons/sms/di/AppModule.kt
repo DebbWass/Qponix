@@ -7,6 +7,8 @@ import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.db.dao.UsageLogDao
 import com.cupons.sms.data.repository.CouponRepositoryImpl
 import com.cupons.sms.domain.repository.CouponRepository
+import com.cupons.sms.util.AppLanguage
+import com.cupons.sms.util.AppLanguageController
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -55,4 +57,9 @@ abstract class RepositoryModule {
     abstract fun bindCouponRepository(
         impl: CouponRepositoryImpl
     ): CouponRepository
+
+    /** שפת הממשק (AppCompat per-app language) */
+    @Binds
+    @Singleton
+    abstract fun bindAppLanguage(impl: AppLanguage): AppLanguageController
 }

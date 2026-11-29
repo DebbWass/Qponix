@@ -41,7 +41,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.components.CouponCard
+import com.cupons.sms.ui.components.displayName
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -485,9 +487,10 @@ private fun DeletedCouponCard(coupon: Coupon, onClick: () -> Unit, onRestore: ()
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    coupon.merchantName ?: coupon.sender,
+                    coupon.displayName(),
                     fontWeight = FontWeight.SemiBold,
-                    color      = TextSecondary
+                    color      = TextSecondary,
+                    style      = LocalTextStyle.current.merge(ContentDirection)
                 )
                 Text(
                     coupon.couponCode,
@@ -575,8 +578,8 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                 )
                 Spacer(Modifier.width(6.dp))
                 Column {
-                    Text(coupon.merchantName ?: coupon.sender,
-                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    Text(coupon.displayName(),
+                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.merge(ContentDirection))
                     Text(appStringResource(R.string.home_pending_code, coupon.couponCode),
                         style = MaterialTheme.typography.bodySmall, color = PrimaryGreenLight)
                     // Confidence bar
@@ -628,7 +631,7 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                 .background(CodeBoxBg)
                 .padding(10.dp)
             ) {
-                Text(coupon.rawSmsBody, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(coupon.rawSmsBody, style = MaterialTheme.typography.bodySmall.merge(ContentDirection), color = TextSecondary)
             }
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.06f))

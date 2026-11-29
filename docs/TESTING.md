@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**274 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**286 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -50,7 +50,7 @@
 | `ui/screens/home/HomeViewModelTest` (11) | MockK + Turbine | פיצול active/expired (כולל ללא תאריך שעברה שנה), קופונים עם אותו קוד נשארים גלויים, "נמחקו" לפי זהות + חיפוש, מעבר ל"פג תוקף" / "פג בקרוב" עם הזמן (שעון וירטואלי), מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
 | `ui/screens/detail/DetailViewModelTest` (9) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
 | `ui/screens/add/AddCouponViewModelTest` (11) | MockK | כתובת לא תקינה = שגיאת שדה, השלמת https://; ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
-| `ui/screens/settings/SettingsViewModelTest` (6) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא, מצב מערכת (שלילה → אישור), מתגי התראות עצמאיים |
+| `ui/screens/settings/SettingsViewModelTest` (7) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא, מצב מערכת (שלילה → אישור), מתגי התראות עצמאיים |
 | `ui/screens/settings/KeywordsViewModelTest` (3) | MockK + Turbine | שיקוף מצב, האצלה לעדכונים אטומיים |
 | `ui/screens/statistics/StatisticsViewModelTest` (4) | MockK | סכומים לפי מטבע, ספירות לפי כללי הטאבים (כולל כלל השנה; ממתינים/ממומשים לא נספרים), אפס-נתונים, `Money.formatTotals` |
 | `data/db/StatisticsQueriesTest` (1) | Robolectric + Room | שימוש כולל וחודשי לפי מטבע, רשומות תיקון לא נספרות |
@@ -58,6 +58,8 @@
 | `util/UiTextTest` (6) | Robolectric (`iw`) | i18n שלב 0: `UiText` נפתר למחרוזות העברית הקודמות, ארגומנטים ו-`UiText` מקונן, צורות רבים בעברית (יום אחד / יומיים / 5 ימים), שגיאת גיבוי עם שם שדה מתורגם, שוויון לפי מזהה משאב |
 | `util/GenderedTest` (5) | Robolectric | i18n שלב 0b: בחירת ענף ICU `select` לזכר/נקבה/ניטרלי, טקסט ללא תבנית (כולל גרש) לא משתנה, מספרים מעוצבים נשמרים, מפתח לא מוכר → ניטרלי |
 | `util/GenderedResourcesTest` (4) | Robolectric (`iw`) | כל ~47 המחרוזות המגדריות נפתרות נקי לשלוש הצורות ושונות זו מזו; דוגמאות (כפתור, משפט עם קידומת, ארגומנט מספרי, רווחים כפולים סביב •); מחרוזת לא מגדרית לא משתנה; סריקת קוד: אין `stringResource`/`pluralStringResource` ישירים בממשק |
+| `util/EnglishUiTest` (6) | Robolectric (`en`) | i18n שלב 1: כל מחרוזת ורבים מתורגמים (אין עברית / תבנית מגדר ב-`values-en`), צורות רבים באנגלית, LTR וללא בורר פנייה, התעלמות ממגדר, התראה באנגלית עם שם עסק עברי מבודד + שם ערוץ |
+| `util/AppLanguageTest` (5) | Robolectric (`iw`) | מיפוי תגיות שפה, שמירת בחירה, Context מתורגם להתראות ב-API < 33 (ובלי שינוי ב-33+), "לפי שפת הטלפון" שומר על העברית |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |
 
 עזרים: `testutil/MainDispatcherRule` (מחליף `Dispatchers.Main` ל-`StandardTestDispatcher`).

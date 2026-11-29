@@ -10,6 +10,12 @@
     <string name="settings_gender_male">זכר</string>
     <string name="settings_gender_female">נקבה</string>
     <string name="settings_gender_other">אחר (ניטרלי)</string>
+    <string name="settings_language_title">שפה</string>
+    <string name="settings_language_sub">שפת האפליקציה. קופונים והודעות מוצגים תמיד כפי שהתקבלו.</string>
+    <string name="settings_language_system">לפי שפת הטלפון</string>
+    <!-- שמות השפות מוצגים תמיד בשפתן -->
+    <string name="language_name_hebrew" translatable="false">עברית</string>
+    <string name="language_name_english" translatable="false">English</string>
 
     <!-- התראות -->
     <string name="settings_section_notifications">התראות</string>

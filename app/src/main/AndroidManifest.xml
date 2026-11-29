@@ -32,12 +32,23 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CuponsSMS"
         android:usesCleartextTraffic="false"
-        tools:targetApi="31">
+        android:localeConfig="@xml/locales_config"
+        tools:targetApi="33">
         <!-- פרטיות (סקירה הנדסית, שלב 2): האפליקציה מקומית בלבד.
              allowBackup=false חוסם גיבוי ענן ב-Android 11 ומטה (ו-fullBackupContent מחריג הכול ליתר ביטחון).
              ב-Android 12+ allowBackup=false אינו חוסם העברה בין מכשירים — לכן data_extraction_rules
              מחריג את כל הדומיינים גם מ-cloud-backup וגם מ-device-transfer.
              מעבר מכשיר: דרך הגיבוי הידני לקובץ בלבד. -->
+
+        <!-- ─── שפת אפליקציה (AppCompat): שמירת הבחירה אוטומטית ב-API 26–32 ─── -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
         <!-- ─── Main Activity ─── -->
         <activity

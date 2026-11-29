@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cupons.sms.R
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -132,7 +133,7 @@ fun KeywordsSettingsScreen(
                             InputChip(
                                 selected = false,
                                 onClick  = {},
-                                label    = { Text(word, fontSize = 13.sp) },
+                                label    = { Text(word, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection)) },
                                 trailingIcon = {
                                     IconButton(
                                         onClick  = { viewModel.removeKeyword(word) },
@@ -212,7 +213,7 @@ fun KeywordsSettingsScreen(
                             InputChip(
                                 selected = false,
                                 onClick  = {},
-                                label    = { Text(word, fontSize = 13.sp) },
+                                label    = { Text(word, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection)) },
                                 trailingIcon = {
                                     IconButton(
                                         onClick  = { viewModel.removeBlacklist(word) },
