@@ -69,7 +69,7 @@ Tests: ~110 Hebrew literals across 22 test files; most are parser inputs (stay a
 5. `BackupCodec` / `ImportManager` / `ExportManager` (in `util/`, no UI access): return error **codes** (enum + optional index/field), mapped to strings in `SettingsViewModel` → `UiText`.
 6. Plurals: Hebrew needs `one`/`two`/`other` (“יום אחד”, “יומיים”, “5 ימים”); English `one`/`other`. Today’s `"$daysLeft ימים"` is wrong for 1 and 2 anyway — a small UX win.
 7. Notifications (`NotificationHelper`): use `context.getString`. Channel names are fixed when a channel is created — re-call `createNotificationChannel` with new names on locale change (it updates name/description in place, keeps user settings).
-8. Hebrew grammatical gender: the current copy mixes feminine (“לחצי”) and masculine (“שתבחר”). Extraction is the natural moment to pick one convention (or neutral/plural forms) — a copy decision for the user, not a code decision.
+8. Hebrew grammatical gender: the current copy mixes feminine (“לחצי”) and masculine (“שתבחר”, “שמור”, “נסה שוב”). Decided: user-selectable — see §2.7.
 
 **Data that looks like UI text but is not** (must stay stable across languages):
 
@@ -108,7 +108,51 @@ minSdk is 26, so the Android 13 framework API alone is not enough.
 
 **Behaviour-change risk for existing users:** many Israeli users run their phone in English. If `values/` = Hebrew and `values-en/` is added, those users would silently switch to an English UI after updating. Mitigation: on first launch after the update, if no app locale was ever set, call `setApplicationLocales("he")` once — existing users keep Hebrew and can opt into English in Settings. New installs follow the system language (or the same rule — product decision).
 
-### 2.5 Effort (UI)
+### 2.6 Coupon content stays in its original language (decision 3)
+
+Typical case: a user living in Israel who prefers the English UI but receives Hebrew coupons. **Only the UI chrome is translated; message content is never translated or altered.**
+
+| Stays as received / as typed | Localized at display time |
+| --- | --- |
+| Coupon code, merchant / sender name, original SMS/WhatsApp body, website URL, stored currency symbol, user notes, custom keywords & blacklist | Screen titles, buttons, tab names, status labels ("פג תוקף" / "Expired"), dates' surrounding text, notification titles, error messages, and system-generated markers (`"ידני"` sender, `"תיקון יתרה"` note prefix — stored unchanged, rendered as a localized label) |
+
+The parser keeps recognising Hebrew and English messages regardless of the UI language (§3).
+
+Technical consequences — **bidi handling of mixed content**:
+- Hebrew content inside an English (LTR) layout: for content fields (merchant name, original message block in Detail, keyword chips, user notes) set `TextStyle(textDirection = TextDirection.Content)` so each text takes its direction from its own first strong character; `TextAlign.Start` then aligns Hebrew text to the right even in an LTR screen. The same rule fixes English content inside the Hebrew UI.
+- UI sentences that embed content (`"%1$s — code: %2$s"`, `"עד %1$s"`, notification texts): wrap the inserted values with `androidx.core.text.BidiFormatter.unicodeWrap()` (FSI…PDI isolation), otherwise a Hebrew merchant inside an English sentence (or the reverse) can visually reorder punctuation and numbers. Applies to toasts/snackbars and notifications as well.
+- QA matrix: {Hebrew UI, English UI} × {Hebrew coupon, English coupon, mixed coupon}.
+- Effort: +0.5 day inside Phase 1.
+
+### 2.7 Grammatical gender in the Hebrew UI (decision 4)
+
+The user chooses how the Hebrew UI addresses them: **זכר / נקבה / אחר**; *אחר* uses neutral phrasing. English is unaffected.
+
+**Scope:** about 30 of the ≈250 strings are gendered (imperatives and 2nd-person verbs: “שמור”, “מחק”, “הוסף”, “בחר”, “נסה שוב”, “לחצי על…”, “שתבחר”, “אשר/דחה”, “פתח”). “שלך” and nouns are already neutral in writing.
+
+**Neutral style for *אחר*:** infinitive or noun for actions, impersonal phrasing for instructions:
+
+| Male | Female | Neutral (אחר) |
+| --- | --- | --- |
+| שמור | שמרי | שמירה |
+| נסה שוב | נסי שוב | אפשר לנסות שוב |
+| לחץ על כפתור ה-SMS לסריקה | לחצי על כפתור ה-SMS לסריקה | לסריקה, יש ללחוץ על כפתור ה-SMS |
+| במיקום שתבחר | במיקום שתבחרי | במיקום לבחירתך |
+| בחר תאריך מתאריכון | בחרי תאריך מתאריכון | בחירת תאריך מתאריכון |
+
+**Mechanism options** (minSdk 26):
+
+| Option | Notes |
+| --- | --- |
+| Android 14 Grammatical Inflection API (`-feminine/-masculine/-neuter` resource qualifiers) | API 34+ only, no AppCompat backport → cannot be the main mechanism. |
+| **ICU `select` in the Hebrew string (recommended)** | One key per phrase: `{gender, select, male {שמור} female {שמרי} other {שמירה}}`, formatted with `android.icu.text.MessageFormat` (API 24+). English strings stay plain. A small helper (`genderedStringResource`, `UiText.Gendered`) is used only for the ~30 gendered keys. Caveat: in MessageFormat an apostrophe is an escape character — Hebrew geresh (`ש'ח`, `מס'`) must be written as `''` or `׳` (U+05F3); a unit test formats every gendered string × 3 genders to catch this. |
+| Three keys per phrase (`x_m` / `x_f` / `x_n`) | No escaping issue, but 3× keys and `values-en` must define all three or English falls back to Hebrew. |
+
+**Storage & picker:** a DataStore key (`ui_grammatical_gender`: MALE / FEMALE / OTHER), **default OTHER (neutral)** until the user chooses; a "פנייה בממשק" row in Settings (shown when the UI is Hebrew). `NotificationHelper` reads the same preference so notifications match. Optional later: ask once on first launch.
+
+**Effort:** copy for 3 variants of ~30 strings (0.5 day) + helper, preference, picker, tests (0.5–1 day) → **1–1.5 days**, done right after Phase 0 so gendered keys are touched once.
+
+### 2.8 Effort (UI)
 
 | Work item | Effort |
 | --- | --- |
@@ -116,8 +160,10 @@ minSdk is 26, so the Android 13 framework API alone is not enough.
 | English translation (`values-en/strings.xml`) + copy review | 0.5–1 day |
 | Remove forced RTL + directional audit + both-direction QA of 7 routes | 1 day |
 | AppCompat per-app language, picker, notification-context fix, `locales_config`, first-launch Hebrew pin, tests | 1–1.5 days |
+| Bidi handling of original-language content in both UIs (§2.6) | 0.5 day |
+| Selectable grammatical gender in Hebrew (§2.7) | 1–1.5 days |
 | Device QA (API 26–29, 33+, Hebrew/English system, notifications from receiver/worker) | 0.5–1 day |
-| **Total Hebrew + English UI** | **≈ 5–7 days** |
+| **Total Hebrew + English UI** | **≈ 6.5–9 days** |
 | Each further UI language (Arabic/Russian): translation by a native speaker, plurals (Arabic has 6 forms, Russian 3–4), text-length QA | +1–2 days each, mostly non-code |
 
 ---
@@ -202,7 +248,8 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
 | **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
-| **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix (no upgrade pin — decision 2) | English available | 2.5–3.5 days |
+| **0b — Hebrew gender** | ICU `select` for ~30 gendered strings, gender preference (default neutral), Settings row, notifications follow it | זכר / נקבה / אחר in Hebrew | 1–1.5 days |
+| **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix (no upgrade pin — decision 2), bidi isolation of original-language content (decision 3) | English available | 3–4 days |
 | **2 — English messages** | Regression pins, textual dates, MM/DD policy, more labels/blacklist | Better English coupon detection | 1.5–2 days |
 | **3 — Parser lexicons + normalization** | Lexicon split, digit/bidi normalization | None (robustness) | 1–1.5 days |
 | **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
@@ -220,7 +267,9 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 
 2. ✅ **Default language (29/11/2026): follow the phone language** — for new and existing users alike; no one-time Hebrew pin. English-system phones get the English UI after the update; every other system language (including Hebrew) gets Hebrew, because `values/` (default resources) is Hebrew. Users can override in the Settings picker (and on Android 13+ in the system "App languages" screen). Release notes should mention the change.
 
+3. ✅ **Content language (29/11/2026): only the UI is translated.** Coupons and received messages stay in their original language (typical user: lives in Israel, prefers English UI, receives Hebrew coupons) — §2.6.
+4. ✅ **Hebrew gender (29/11/2026): user-selectable — זכר / נקבה / אחר**, where *אחר* uses neutral phrasing — §2.7. Default until chosen: neutral (proposed).
+
 **Decisions still needed from the user before implementation:**
-3. Hebrew copy convention: feminine / masculine / neutral phrasing.
-4. English dates: accept the "ambiguous → pending" MM/DD policy?
-5. Which message languages matter, and can the user provide real sample messages for them?
+5. English dates in messages: accept the "ambiguous → pending" MM/DD policy (§3.2)?
+6. Can the user provide ~15–20 real (anonymised) English coupon messages for the parser tests?
