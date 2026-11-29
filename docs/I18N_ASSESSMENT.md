@@ -215,8 +215,10 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 - In parallel or right after, **Phase 2 (English messages)** gives the best value for the current Israeli audience, because English-language coupon SMS (international brands, gift cards) are common regardless of UI language.
 - Defer Arabic/Russian until there are real sample messages and a concrete user need.
 
-**Decisions needed from the user before implementation:**
-1. Which UI languages (English only first? Arabic/Russian later?).
+**Decisions taken:**
+1. ✅ **Languages (29/11/2026): Hebrew and English only**, for both UI and message parsing. Phase 4 (Arabic/Russian) is out of scope for now; the lexicon split in Phase 3 stays optional and is done only if it simplifies the English work.
+
+**Decisions still needed from the user before implementation:**
 2. Existing users with an English phone: keep Hebrew (recommended) or follow the system?
 3. Hebrew copy convention: feminine / masculine / neutral phrasing.
 4. English dates: accept the "ambiguous → pending" MM/DD policy?
