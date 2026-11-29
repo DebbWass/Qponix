@@ -1,0 +1,223 @@
+# Qponix — Multi-language Support Assessment
+
+**29 November 2026 · Exploration only, nothing is implemented · Base: `main` @ 7051110**
+
+> **תקציר בעברית:** התמיכה בריבוי שפות מתחלקת לשני נושאים נפרדים.
+> (1) **שפת הממשק** — כ-250 מחרוזות עברית קשיחות ב-18 קבצים, RTL כפוי ב-`MainActivity`, והודעות ב-ViewModels.
+> זו עבודה מכנית ברובה (כ-4–6 ימי עבודה לעברית + אנגלית כולל בורר שפה), והסיכון העיקרי הוא שינוי התנהגות
+> למשתמשים קיימים שהטלפון שלהם באנגלית.
+> (2) **זיהוי הודעות בשפות נוספות** — המפענח כבר מבין אנגלית חלקית; השלמת אנגלית קטנה יחסית,
+> ערבית/רוסית דורשות דוגמאות הודעות אמיתיות ונרמול ספרות. מומלץ להתחיל בשלב 0 —
+> חילוץ מחרוזות ללא שינוי נראה למשתמש.
+
+---
+
+## 1. What exists today
+
+| Area | Current state |
+| --- | --- |
+| `res/values/strings.xml` | 8 strings. Only `app_name` and `accessibility_service_description` are referenced; the other 6 are unused leftovers (no `R.string` / `stringResource` anywhere in Kotlin). |
+| Compose UI | All text hard-coded Hebrew literals inside composables. |
+| ViewModel messages | Hebrew `String`s built in ViewModels and put into `UiState` (`importMessage`, `editError`, `backupMessage`, …), several with interpolated counts. |
+| Enums | `CouponTab` carries its Hebrew label as a constructor value (`ACTIVE("בתוקף")`). |
+| Layout direction | `AndroidManifest.xml` only sets `supportsRtl="true"`. RTL is **forced** in `MainActivity` via `CompositionLocalProvider(LocalLayoutDirection provides Rtl)`. Codes/amounts are already wrapped in local `Ltr` providers (`CouponCard`, `SplashScreen`). Back arrows already use `Icons.AutoMirrored`. |
+| Dates | Fixed numeric patterns (`dd/MM/yyyy`, `dd/MM/yy HH:mm`) with a mix of `Locale("he","IL")` and `Locale.getDefault()`. |
+| Money | `Money.format` uses `Locale.US` (ASCII digits, `.` decimal). Currency is **data**: stored per coupon (`currency` column, default `₪`), shown as `"$currency$amount"`. |
+| Activity | `MainActivity : ComponentActivity` — no AppCompat dependency in the project. |
+| Parser | Hebrew-first with partial English (see §3). |
+
+### Hard-coded Hebrew string literals per file
+
+Counted with a script (Hebrew-containing string literals outside comments; ±10%). This is the extraction scope.
+
+| File | Literals | Notes |
+| --- | ---: | --- |
+| `ui/screens/settings/SettingsScreen.kt` | 51 | incl. `"${n} ימים"` (plural) |
+| `ui/screens/detail/DetailScreen.kt` | 38 | |
+| `ui/screens/home/HomeScreen.kt` | 27 | empty-state titles/subtitles per tab |
+| `ui/screens/home/HomeViewModel.kt` | 15 | scan status messages with counts; `CouponTab` labels |
+| `ui/screens/settings/KeywordsSettingsScreen.kt` | 14 | |
+| `ui/screens/add/AddCouponScreen.kt` | 14 | |
+| `ui/screens/statistics/StatisticsScreen.kt` | 12 | |
+| `util/NotificationHelper.kt` | 10 | channel names/descriptions, titles, `"$daysLeft ימים"` |
+| `ui/screens/detail/DetailViewModel.kt` | 10 | |
+| `ui/screens/add/AddCouponViewModel.kt` | 7 | validation errors; `"ידני"` + `"₪"` are **data** |
+| `ui/components/CouponCard.kt` | 6 | |
+| `ui/screens/settings/SettingsViewModel.kt` | 5 | backup/rescan results with counts |
+| `util/BackupCodec.kt` | 29 | restore error messages (field names composed into sentences) |
+| `util/ImportManager.kt` / `ExportManager.kt` | 3 + 3 | error messages |
+| `ui/components/DateInputField.kt` | 3 | |
+| `ui/screens/splash/SplashScreen.kt` | 1 | |
+| `data/repository/CouponRepositoryImpl.kt` | 1 | `CORRECTION_PREFIX = "תיקון יתרה"` — **persisted** into `usage_log.note` |
+| **UI total** | **≈ 249** | |
+| `data/sms/SmsParser.kt` | 40 | parser vocabulary — **not** UI, must not move to `strings.xml` |
+
+Tests: ~110 Hebrew literals across 22 test files; most are parser inputs (stay as-is). About 25–30 assertions in ViewModel/Statistics/Keywords tests compare UI message text and would need to switch to resource IDs or `UiText` equality.
+
+---
+
+## 2. UI language — what it would take
+
+### 2.1 String extraction (the bulk of the work)
+
+1. Move every UI literal to `res/values/strings.xml` (Hebrew = default resources, so behaviour on Hebrew phones is unchanged).
+2. Composables: `stringResource(R.string.x)` / `pluralStringResource(...)`.
+3. **ViewModels must not resolve strings** (no `Context` in VMs; tests run on JVM). Introduce a small `UiText` type in `ui/`:
+   `sealed interface UiText { data class Res(@StringRes id, args) ; data class Plural(@PluralsRes id, count, args) ; data class Raw(String) }`
+   and change `UiState` message fields from `String?` to `UiText?`, resolved in the composable. This also makes VM tests language-independent (assert on IDs, not Hebrew text).
+4. `CouponTab`: replace the Hebrew constructor label with `@StringRes val labelRes`.
+5. `BackupCodec` / `ImportManager` / `ExportManager` (in `util/`, no UI access): return error **codes** (enum + optional index/field), mapped to strings in `SettingsViewModel` → `UiText`.
+6. Plurals: Hebrew needs `one`/`two`/`other` (“יום אחד”, “יומיים”, “5 ימים”); English `one`/`other`. Today’s `"$daysLeft ימים"` is wrong for 1 and 2 anyway — a small UX win.
+7. Notifications (`NotificationHelper`): use `context.getString`. Channel names are fixed when a channel is created — re-call `createNotificationChannel` with new names on locale change (it updates name/description in place, keeps user settings).
+8. Hebrew grammatical gender: the current copy mixes feminine (“לחצי”) and masculine (“שתבחר”). Extraction is the natural moment to pick one convention (or neutral/plural forms) — a copy decision for the user, not a code decision.
+
+**Data that looks like UI text but is not** (must stay stable across languages):
+
+| Value | Where | Recommendation |
+| --- | --- | --- |
+| `"ידני"` | `AddCouponViewModel` → `coupon.sender` | Keep writing a stable value (or `null` + flag later); display a localized label when `sender == "ידני"`. Changing stored data needs a migration — avoid. |
+| `"תיקון יתרה +₪X"` | `CouponRepositoryImpl.CORRECTION_PREFIX` → `usage_log.note`, also in backups | Keep the stored prefix; detect it at display time and render a localized label. |
+| `"₪"` default | AddCoupon, parser, `BackupCodec` | Currency is per-coupon data, independent of UI language. Leave as-is; a "default currency" setting is a separate feature. |
+| `"WhatsApp"` / `"WhatsApp - <name>"` sender | `WhatsAppNotificationExtractor` | Already language-neutral; part of dedup key — do not localize. |
+
+### 2.2 RTL / LTR per locale
+
+- Remove the forced `LayoutDirection.Rtl` in `MainActivity`; Compose then derives direction from the resolved locale (Hebrew/Arabic → RTL, English/Russian → LTR). With `supportsRtl="true"` already set, nothing else is required at the platform level.
+- Keep the existing local `Ltr` wrappers for codes/amounts/URLs (correct in both directions).
+- Audit spots that assumed RTL. The code is already mostly direction-relative: no `TextAlign.Right/Left`, only two `Alignment.Start/End` (`HomeScreen.kt:236`, `StatisticsScreen.kt:309`) to re-check, back arrows already `AutoMirrored`. One non-mirrored `Icons.Default.ChevronRight` in `SettingsScreen.kt:613` (→ an `Icons.AutoMirrored` variant).
+- QA: screenshot pass of all 7 routes in both directions, including the `HorizontalPager` swipe direction in Detail (pager follows layout direction — expected, but must be checked).
+
+### 2.3 Dates, numbers, currency
+
+- **Recommendation: keep `dd/MM/yyyy` for every UI language** (the app targets Israeli coupons; English UI users in Israel use day-first too). Use `Locale.ROOT` for these fixed numeric patterns everywhere — `Locale.getDefault()` in `DateUtils`/`DateInputField`/`SettingsScreen` can yield non-ASCII digits under some locales (e.g. Arabic) and break `DateInputField` parsing.
+- Month/weekday *names* (if Statistics ever shows them) should use the app locale.
+- Amounts: keep `Money.format` on `Locale.US`; currency symbol stays as stored.
+
+### 2.4 Per-app language + in-app picker
+
+minSdk is 26, so the Android 13 framework API alone is not enough.
+
+| Option | How | Pros | Cons |
+| --- | --- | --- | --- |
+| **A. AppCompat (recommended)** | Add `androidx.appcompat`; `MainActivity : AppCompatActivity`; theme parent → `Theme.AppCompat.DayNight.NoActionBar`; `AppCompatDelegate.setApplicationLocales(...)`; `AppLocalesMetadataHolderService` with `autoStoreLocales=true` in the manifest; `res/xml/locales_config.xml` (or `androidResources.generateLocaleConfig = true`). | One API for 26–35; on 33+ it delegates to `LocaleManager`, so the system "App languages" setting and the in-app picker stay in sync; AppCompat persists the choice itself. | One new (offline) dependency; activity/theme change needs a quick visual check. |
+| B. Framework + manual | `LocaleManager` on 33+; for 26–32 store the choice in DataStore and wrap `attachBaseContext` / `createConfigurationContext`. | No new dependency. | More custom code on old APIs; easy to get wrong across process death and receivers. |
+
+**Caveat for both:** on API < 33 the chosen locale applies to *activities*, not to the application context. `SmsReceiver`, `ExpiryNotificationWorker`, `WhatsAppAccessibilityService` and `NotificationHelper` use the app context, so their notifications would appear in the *system* language. Fix: `NotificationHelper` resolves strings through `context.createConfigurationContext(config with AppCompatDelegate.getApplicationLocales())`. Needs a Robolectric test at SDK 30 and 33.
+
+**Settings picker:** a new row "שפה / Language" in `SettingsScreen` with *System default / עברית / English*; `SettingsViewModel` calls a small `AppLanguage` wrapper (interface in `ui/` or `util/`, fake in tests). No DataStore key needed with option A.
+
+**Behaviour-change risk for existing users:** many Israeli users run their phone in English. If `values/` = Hebrew and `values-en/` is added, those users would silently switch to an English UI after updating. Mitigation: on first launch after the update, if no app locale was ever set, call `setApplicationLocales("he")` once — existing users keep Hebrew and can opt into English in Settings. New installs follow the system language (or the same rule — product decision).
+
+### 2.5 Effort (UI)
+
+| Work item | Effort |
+| --- | --- |
+| `UiText` + extraction of ≈250 strings to Hebrew `strings.xml`, plurals, enum/error-code refactor, update ~30 test assertions | 2–3 days |
+| English translation (`values-en/strings.xml`) + copy review | 0.5–1 day |
+| Remove forced RTL + directional audit + both-direction QA of 7 routes | 1 day |
+| AppCompat per-app language, picker, notification-context fix, `locales_config`, first-launch Hebrew pin, tests | 1–1.5 days |
+| Device QA (API 26–29, 33+, Hebrew/English system, notifications from receiver/worker) | 0.5–1 day |
+| **Total Hebrew + English UI** | **≈ 5–7 days** |
+| Each further UI language (Arabic/Russian): translation by a native speaker, plurals (Arabic has 6 forms, Russian 3–4), text-length QA | +1–2 days each, mostly non-code |
+
+---
+
+## 3. Message parsing in more languages
+
+The parser language is **independent** of the UI language: a Hebrew-UI user may receive English coupons and vice versa. Parsing should always try *all* supported message languages; the UI language must not switch parser behaviour.
+
+### 3.1 Current coverage in `SmsParser.kt`
+
+| Stage | Hebrew | English | Arabic / Russian |
+| --- | --- | --- | --- |
+| 0 Blacklist (promo, orders, OTP) | ✔ | ✔ (`unsubscribe`, `your order`, `verification code`, `otp`…) | ✘ |
+| 1 Strong keywords | ✔ | ✔ basic (`coupon`, `voucher`, `promo code`, `redeem`…) | ✘ (user can add custom keywords) |
+| 2 Code labels | ✔ | ✔ (`code:`, `use code`, `coupon:`, `gift card X`) — missing e.g. `your code is`, `promo code is`, `code is` | ✘ |
+| 2 Code charset | `[A-Z0-9-]` Latin only — fine, codes are Latin in practice | ✔ | Latin codes fine; Cyrillic look-alike letters (А/В/С/Е) would break a code |
+| Stopwords | — | ✔ English | ✘ |
+| 3 Confidence | language-neutral | | |
+| 4 Amount/currency | `₪`, `ש"ח`, `שקלים`, `NIS`, `בשווי` | `$`, `USD`, `EUR`, `€`, `worth`, `value`, `balance` | ✘ `₽`, `руб`, `RUB`, `AED`, `د.إ`, `ر.س`, `SAR`; European `1.250,50` |
+| 5 Expiry | `תוקף עד`, `עד ה-`, `בתוקף` | `valid until/thru`, `expires`, `by`, `before` — numeric dates only | ✘ |
+| 5 Merchant | sender / URL domain — neutral | | |
+
+### 3.2 What each language needs
+
+**English (complete) — small, low risk**
+- More labels: `your code is`, `code is`, `promo code is`, `gift code`, `PIN` (gift cards), `card number` (careful — conflicts with card-number filtering policy).
+- Textual dates: `31 Dec 2026`, `Dec 31, 2026`, `December 31st` — a month-name table + strict `java.time` validation, same rules as today.
+- **Main risk — MM/DD vs DD/MM:** `valid until 05/06/2026` is 5 June today. US-style senders (Amazon/Steam gift cards) mean 6 May. Proposal: keep day-first as the default; when the token is impossible day-first but valid month-first (`12/31/2026`), accept it as month-first; when ambiguous and the message is English-only, cap confidence at 0.59 → **pending** (user confirms). Requires a policy decision.
+- More blacklist phrases (`your package`, `delivery`, `security code`, `login code`, `2FA`).
+
+**Arabic — medium, needs real samples**
+- Keywords: `كوبون`, `قسيمة`, `رمز الخصم`, `كود الخصم`, `بطاقة هدية`, `صالح حتى`, `ينتهي`.
+- **Digit normalization** before all stages: Arabic-Indic `٠–٩` and Persian `۰–۹` → ASCII (JVM `\d` is ASCII-only by default), plus `٫` decimal / `٬` grouping.
+- Strip bidi control marks (U+200E/U+200F/U+061C) that commonly sit around codes and numbers in Arabic/Hebrew SMS — worth doing for Hebrew too.
+- Currencies: `ر.س`, `د.إ`, `ج.م`, `SAR`, `AED`. In Israel, Arabic-language coupons from Israeli brands use `₪`/`شيكل` — target audience question.
+
+**Russian — medium, needs real samples**
+- Keywords: `купон`, `промокод`, `промо-код`, `подарочный сертификат`, `подарочная карта`, `код`, `действует до`, `до`, `скидка`.
+- Labels: `Ваш промокод:`, `промокод`, `код:`. Cyrillic look-alike letters inside Latin codes → either reject or transliterate with care (risk of corrupting real codes; prefer pending).
+- Currencies `₽`, `руб`, `р.`, `RUB`; decimal comma.
+- Russian-speaking Israelis mostly receive Hebrew coupons; Russian keywords mainly help forwarded WhatsApp messages.
+
+**Cross-cutting design change (recommended before adding Arabic/Russian):** move the vocabulary out of `SmsParser.companion` into per-language `ParserLexicon` objects (`HebrewLexicon`, `EnglishLexicon`, …) that the pipeline merges. Patterns stay in code (not `strings.xml` — they must not change with the UI locale). This keeps `SmsParser` readable as languages grow and makes "which language matched" loggable as a code (privacy rule: never log text).
+
+### 3.3 Regression-test strategy (CLAUDE.md: tests first)
+
+1. **Before any parser change:** add `SmsParserRegressionTest` cases that pin today's Hebrew + English behaviour on the cases most likely to move (code labels, MM/DD tokens, multiple amounts, OTP blacklist). They must pass unchanged on `main`.
+2. Collect **real anonymised messages** per new language (≥ 15–20 each: coupon, gift card, promo-without-code, OTP, order confirmation). Without real samples Arabic/Russian support is guesswork — this is the main dependency and is on the user.
+3. Per language, a test class (`SmsParserEnglishTest`, `SmsParserArabicTest`, …) with the expected `couponCode / amount / currency / expiry / pending` for each sample, written red first.
+4. Negative tests per language: OTP, delivery, bank notices must return `null`.
+5. Cross-language guard: a mixed Hebrew/English message and a Hebrew message containing an English stopword must keep current results.
+6. Digit/bidi normalization gets its own pure unit tests.
+
+### 3.4 Effort (parsing)
+
+| Work item | Effort |
+| --- | --- |
+| Pin current behaviour with regression tests | 0.5 day |
+| English completion (labels, textual dates, MM/DD policy, blacklist) | 1–1.5 days |
+| Lexicon refactor (no behaviour change, guarded by tests) | 0.5–1 day |
+| Digit + bidi-mark normalization | 0.5 day |
+| Arabic or Russian (each), given real samples | 1–2 days |
+
+---
+
+## 4. Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| English-system users flip to English UI after update | High (surprise for existing users) | One-time Hebrew pin for upgrades (§2.4) |
+| Notifications in wrong language on API < 33 | Medium | Localized context in `NotificationHelper`; Robolectric tests at SDK 30/33 |
+| Persisted Hebrew values (`ידני`, `תיקון יתרה`) | Medium (statistics/backup compatibility) | Keep stored values, localize only at display |
+| MM/DD misread in English messages | Medium (wrong expiry → wrong tab/notification) | Ambiguous → pending; impossible-day-first → month-first |
+| Large mechanical diff touches every screen | Medium (merge conflicts with parallel work) | Do extraction alone, file-by-file commits, no behaviour change, at a quiet point |
+| RTL assumptions hidden in layouts | Low–Medium | Both-direction screenshot QA of all routes |
+| Translation quality / length overflow | Low | Native review; long-text QA on small screens |
+
+---
+
+## 5. Phased plan
+
+| Phase | Scope | User-visible change | Effort |
+| --- | --- | --- | --- |
+| **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
+| **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix, upgrade Hebrew pin | English available | 2.5–3.5 days |
+| **2 — English messages** | Regression pins, textual dates, MM/DD policy, more labels/blacklist | Better English coupon detection | 1.5–2 days |
+| **3 — Parser lexicons + normalization** | Lexicon split, digit/bidi normalization | None (robustness) | 1–1.5 days |
+| **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
+
+Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either order or in parallel; they touch different files.
+
+## 6. Recommendation and first step
+
+- **Recommended first step: Phase 0 only** — extract strings to Hebrew resources with `UiText`, no visible change. It is pure refactoring guarded by the existing 258 tests, removes the main blocker for any future language, and fixes the 1/2-day plural wording along the way.
+- In parallel or right after, **Phase 2 (English messages)** gives the best value for the current Israeli audience, because English-language coupon SMS (international brands, gift cards) are common regardless of UI language.
+- Defer Arabic/Russian until there are real sample messages and a concrete user need.
+
+**Decisions needed from the user before implementation:**
+1. Which UI languages (English only first? Arabic/Russian later?).
+2. Existing users with an English phone: keep Hebrew (recommended) or follow the system?
+3. Hebrew copy convention: feminine / masculine / neutral phrasing.
+4. English dates: accept the "ambiguous → pending" MM/DD policy?
+5. Which message languages matter, and can the user provide real sample messages for them?
