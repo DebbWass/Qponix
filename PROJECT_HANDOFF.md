@@ -10,11 +10,49 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Engineering review remediation (started 2026-11-26)
+## Current effort — One-year expiry for coupons without a date (2026-11-29) ✅ COMPLETE
 
-Source: `docs/ENGINEERING_REVIEW.md` (status table at its top). Work happens on branch
+Requested by the user: a coupon that has no expiry date and was received more than a year ago is treated as
+expired. Branch `claude/coupons-no-expiry-date-4bd751` (git worktree
+`.claude/worktrees/coupons-no-expiry-date-4bd751`), based on `main` after PR #2 (engineering review) was merged.
+Local commits only; no push/PR until the user asks.
+
+**Status:** `testDebugUnitTest` **258/258** · `assembleDebug` SUCCESS · lint 0 errors.
+
+### Decisions
+- **D19 — Implicit expiry:** effective expiry = `expiresAt`, else `receivedAt` + **1 calendar year** (computed
+  in UTC so it is deterministic; 29/02 → 28/02). An explicit date always wins. Applies to `Coupon.isExpired` /
+  `state`, home tabs, statistics and the tab-boundary timer.
+- **D20 — No "expiring soon" without a date:** "פג בקרוב" and expiry reminders keep using explicit dates only
+  (the card has no date to show). Implementation choice, reported to the user — easy to extend if wanted.
+
+### What changed
+- `domain/model/ExpiryRules`: `NO_EXPIRY_VALIDITY_YEARS`, `implicitExpiry(receivedAt)`, `effectiveExpiry(c)`,
+  `isExpired(c, now)`, `isImplicitlyExpired(c, now)`; `nextBoundary` also schedules the implicit expiry moment.
+  `isExpired(expiresAt, now)` (explicit only) is kept.
+- `Coupon.isExpired`, `HomeViewModel` tab split and `StatisticsViewModel` counts use `ExpiryRules.isExpired(c, now)`.
+- `DetailScreen`: row "תוקף: פג — עברה שנה מהקבלה" when there is no date and the coupon is expired.
+- No DB/schema change; `ExpiryNotificationWorker` unchanged.
+- Tests: new `ExpiryRulesTest` (5), `CouponTest` +2. **Updated fixtures (not behavior regressions):** `CouponTest`
+  ("isExpired false when no expiry" → received within the last year), `HomeViewModelTest` and
+  `StatisticsViewModelTest` used `receivedAt` ≈ 1970, which is now expired by D19; they now use recent receipt times
+  and each asserts an old dateless coupon as expired.
+- Docs: CHANGELOG `[Unreleased]`, TECH_SPEC (time-based status), TESTING (258), README (258).
+
+### Manual QA
+- On a device: a dateless coupon received > 1 year ago appears under "פגי תוקף" with the "פג תוקף" label and the
+  detail row; adding a future expiry date moves it back to "בתוקף"; statistics count it as expired.
+
+### Exact next step
+Nothing is in a broken state. User's choice: push the branch / open a PR to `main`, and run the Manual QA above.
+
+---
+
+## Previous effort — Engineering review remediation (2026-11-26 → 2026-11-29, COMPLETE, merged to `main` as PR #2)
+
+Source: `docs/ENGINEERING_REVIEW.md` (status table at its top). Work happened on branch
 `claude/cuponssms-code-review-10b684` (git worktree `.claude/worktrees/cuponssms-code-review-10b684`).
-One local commit per completed stage; no push/PR until the user asks.
+One local commit per completed stage.
 
 **Gating rule (unchanged):** a stage is complete only when `testDebugUnitTest` is fully green,
 `assembleDebug` succeeds, and lint has 0 errors. Never skip/disable failing tests. Tests that asserted the
@@ -191,7 +229,7 @@ lint **0 errors, 47 warnings**.
   detail follows a searched/sorted tab; leave the app open across an expiry moment (tab changes without input);
   statistics with ₪ and $ coupons; tap "open site" with an invalid stored URL / with no browser installed.
 
-### Exact next step
+### Exact next step (at the end of the review — superseded)
 **All six review stages are complete.** Nothing is left in a broken state. Remaining work (user's choice):
 1. Run the **Manual QA** checklist above on real devices (API 28, API 33+/34+, WhatsApp + Business).
 2. Decide on pushing branch `claude/cuponssms-code-review-10b684` and opening a PR to `main` (not done — the

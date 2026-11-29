@@ -36,10 +36,11 @@ class StatisticsViewModelTest {
 
     private fun entity(
         code: String, currency: String = "₪", balance: Double? = null, expires: Long? = null,
-        used: Boolean = false, pending: Boolean = false, deleted: Boolean = false
+        used: Boolean = false, pending: Boolean = false, deleted: Boolean = false,
+        received: Long = now - 30 * day
     ) = CouponEntity(
         sender = "S", couponCode = code, currency = currency, originalAmount = balance,
-        remainingBalance = balance, receivedAt = 1L, expiresAt = expires,
+        remainingBalance = balance, receivedAt = received, expiresAt = expires,
         isUsed = used, isArchived = used, isPending = pending, isDeleted = deleted
     )
 
@@ -73,6 +74,7 @@ class StatisticsViewModelTest {
             entity("ACT1", expires = now + day),
             entity("ACT2", expires = null),
             entity("EXP1", balance = 10.0, expires = now - 1),
+            entity("EXP2", balance = 5.0, expires = null, received = now - 400 * day), // כלל השנה
             entity("PEND", expires = now + day, pending = true),       // לא נספר
             entity("PENDX", expires = now - day, pending = true),      // לא נספר
             entity("USED", expires = now - day, used = true)           // ממומש, לא "פג"
@@ -82,9 +84,9 @@ class StatisticsViewModelTest {
 
         val s = vm.uiState.value
         assertEquals(2, s.activeCoupons)
-        assertEquals(1, s.expiredCoupons)
+        assertEquals(2, s.expiredCoupons)
         assertEquals(1, s.usedCoupons)
-        assertEquals(mapOf("₪" to 10.0), s.totalExpiredLost)
+        assertEquals(mapOf("₪" to 15.0), s.totalExpiredLost)
     }
 
     @Test

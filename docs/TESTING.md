@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**251 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**258 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -29,7 +29,8 @@
 | `data/sms/SmsParserRegressionTest` (20) | JUnit | סקירה שלב 4 (נכתבו לפני שינוי ה-patterns): `https`/`worth` אינם קוד, קוד מ-URL של ספק, אותיות-בלבד עם/בלי תווית, שמירת אותיות, ISO, תאריך הנפקה, 31/04, 29/02, גלגול שנה, token חלקי, `₪1,250`, עשרוני בשני מפרידים, מטבע מאותו token, בחירה לפי הקשר, ריבוי סכומים → ממתין, הודעה אנגלית מורכבת, סריקה מחדש |
 | `data/sms/SmsParserTest` (36) | JUnit | זיהוי קוד, blacklist, סכומים, confidence, גלגול שנה, מילות מפתח/רשימה שחורה מותאמות, הצמדת confidence, `extractExpiryOnly` |
 | `util/DateUtilsTest` (7) | JUnit | פרסור לסוף היום, שני פורמטים, קלט לא תקין, פרמוט |
-| `domain/model/CouponTest` (12) | JUnit | `isExpired` / `displayBalance` / `hasAmount` / `formatAmount` (שומר אגורות) |
+| `domain/model/CouponTest` (14) | JUnit | `isExpired` (כולל ללא תאריך: בתוקף בשנה הראשונה, פג אחריה; תאריך מפורש גובר) / `displayBalance` / `hasAmount` / `formatAmount` (שומר אגורות) |
+| `domain/model/ExpiryRulesTest` (5) | JUnit | כלל השנה לקופון ללא תאריך: שנה קלנדרית (כולל 29/02), גבול מדויק, עדיפות לתאריך מפורש, אין "פג בקרוב" ללא תאריך, `nextBoundary` כולל את התפוגה המשתמעת |
 | `data/repository/CouponRepositoryImplTest` (12) | Robolectric + Room | dedup תוכן, טרנזקציית `editDetails`, `markAsUsed` + אידמפוטנטיות, מיפוי, מחיקה רכה |
 | `data/repository/CouponEditTransactionTest` (18) | Robolectric + Room | סקירה שלב 1: יתרה+תוקף אטומיים, rollback בכישלון, שמירת אגורות, ללא רשומת ₪0, רשומת תיקון, עריכות חופפות/חוזרות, הסרת תוקף, מדיניות מצבים (ממומש/נמחק) בגבול הכתיבה |
 | `domain/model/CouponStatePolicyTest` (7) | JUnit | מצבי קופון ופעולות מותרות, פורמט כסף (`Money`) |
@@ -46,12 +47,12 @@
 | `data/sms/SmsReaderTest` (2) | Robolectric | אין הרשאה ≠ תיבה ריקה; Provider ללא cursor = כישלון |
 | `data/whatsapp/WhatsAppNotificationExtractorTest` (6) | Robolectric | חילוץ סינכרוני, WhatsApp + Business, BIG_TEXT/TEXT_LINES, ללא טקסט, חבילות/אירועים אחרים, מזהה מקור יציב |
 | `util/NotificationStatusTest` (4) | Robolectric (SDK 34) | ENABLED / PERMISSION_REQUIRED / APP_DISABLED / CHANNEL_DISABLED |
-| `ui/screens/home/HomeViewModelTest` (11) | MockK + Turbine | פיצול active/expired, קופונים עם אותו קוד נשארים גלויים, "נמחקו" לפי זהות + חיפוש, מעבר ל"פג תוקף" / "פג בקרוב" עם הזמן (שעון וירטואלי), מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
+| `ui/screens/home/HomeViewModelTest` (11) | MockK + Turbine | פיצול active/expired (כולל ללא תאריך שעברה שנה), קופונים עם אותו קוד נשארים גלויים, "נמחקו" לפי זהות + חיפוש, מעבר ל"פג תוקף" / "פג בקרוב" עם הזמן (שעון וירטואלי), מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
 | `ui/screens/detail/DetailViewModelTest` (9) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
 | `ui/screens/add/AddCouponViewModelTest` (11) | MockK | כתובת לא תקינה = שגיאת שדה, השלמת https://; ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
 | `ui/screens/settings/SettingsViewModelTest` (6) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא, מצב מערכת (שלילה → אישור), מתגי התראות עצמאיים |
 | `ui/screens/settings/KeywordsViewModelTest` (3) | MockK + Turbine | שיקוף מצב, האצלה לעדכונים אטומיים |
-| `ui/screens/statistics/StatisticsViewModelTest` (4) | MockK | סכומים לפי מטבע, ספירות לפי כללי הטאבים (ממתינים/ממומשים לא נספרים), אפס-נתונים, `Money.formatTotals` |
+| `ui/screens/statistics/StatisticsViewModelTest` (4) | MockK | סכומים לפי מטבע, ספירות לפי כללי הטאבים (כולל כלל השנה; ממתינים/ממומשים לא נספרים), אפס-נתונים, `Money.formatTotals` |
 | `data/db/StatisticsQueriesTest` (1) | Robolectric + Room | שימוש כולל וחודשי לפי מטבע, רשומות תיקון לא נספרות |
 | `util/SafeUrlTest` (6) | Robolectric | http/https תקינים, השלמת https://, דחיית javascript:/intent:/file:/ריק, אין handler → false, פתיחה תקינה, `ExpiryRules` + המעבר הבא |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |

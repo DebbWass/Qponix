@@ -130,7 +130,7 @@ app/src/main/java/com/cupons/sms/
 הרצת מערך הבדיקות (JVM, ללא צורך באמולטור):
 
 ```bash
-./gradlew testDebugUnitTest      # 251 בדיקות JVM (Robolectric + MockK + Turbine)
+./gradlew testDebugUnitTest      # 258 בדיקות JVM (Robolectric + MockK + Turbine)
 ./gradlew lint                   # ניתוח סטטי (0 שגיאות)
 ./gradlew assembleDebug          # בניית APK
 ```

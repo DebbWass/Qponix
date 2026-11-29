@@ -81,8 +81,8 @@ class HomeViewModel @Inject constructor(
             val sorted = sortCoupons(filterCoupons(coupons, query), sort)
             scheduleNextBoundary(coupons, now, days)
             Triple(
-                sorted.filter { !ExpiryRules.isExpired(it.expiresAt, now) },
-                sorted.filter { ExpiryRules.isExpired(it.expiresAt, now) },
+                sorted.filter { !ExpiryRules.isExpired(it, now) },
+                sorted.filter { ExpiryRules.isExpired(it, now) },
                 sorted.filter { ExpiryRules.isExpiringSoon(it.expiresAt, now, days) }
             )
         }
