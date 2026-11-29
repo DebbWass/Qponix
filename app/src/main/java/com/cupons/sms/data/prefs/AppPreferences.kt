@@ -44,6 +44,9 @@ class AppPreferences @Inject constructor(
 
         // ─── WhatsApp ───
         private val WHATSAPP_ENABLED        = booleanPreferencesKey("whatsapp_enabled")
+
+        // ─── תחזוקה חד-פעמית ───
+        private val DUPLICATE_CLEANUP_DONE  = booleanPreferencesKey("duplicate_cleanup_v1_done")
     }
 
     // ─── Rejected SMS IDs ───
@@ -168,5 +171,14 @@ class AppPreferences @Inject constructor(
 
     suspend fun setWhatsappEnabled(enabled: Boolean) {
         context.dataStore.edit { it[WHATSAPP_ENABLED] = enabled }
+    }
+
+    // ─── ניקוי כפילויות חד-פעמי ───
+
+    suspend fun isDuplicateCleanupDone(): Boolean =
+        context.dataStore.data.first()[DUPLICATE_CLEANUP_DONE] ?: false
+
+    suspend fun setDuplicateCleanupDone() {
+        context.dataStore.edit { it[DUPLICATE_CLEANUP_DONE] = true }
     }
 }

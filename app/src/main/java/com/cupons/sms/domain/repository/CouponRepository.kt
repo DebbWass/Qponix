@@ -77,6 +77,12 @@ interface CouponRepository {
     /** שחזור קופון שנמחק — מבטל is_deleted (רק לקופון שנמחק) */
     suspend fun restoreCoupon(couponId: Long): EditOutcome
 
+    /**
+     * ניקוי כפילויות קיימות (אותו קוד + אותה הודעה / אותו תאריך תפוגה) — מחיקה רכה של העותקים.
+     * @return מספר הקופונים שהועברו ל"נמחקו"
+     */
+    suspend fun removeDuplicates(): Int
+
     /** אישור קופון ממתין — מסמן is_pending=0 */
     suspend fun approvePendingCoupon(couponId: Long)
 

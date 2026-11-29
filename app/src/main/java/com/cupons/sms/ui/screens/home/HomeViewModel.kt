@@ -63,6 +63,30 @@ class HomeViewModel @Inject constructor(
         observeArchived()
         observeDeleted()
         observePending()
+        cleanUpDuplicatesOnce()
+    }
+
+    /**
+     * ניקוי חד-פעמי של כפילויות שנשמרו לפני כללי ה-dedup הנוכחיים ([CouponRepository.removeDuplicates]).
+     * הדגל נשמר רק אחרי הצלחה — כישלון ינוסה שוב בפתיחה הבאה.
+     */
+    private fun cleanUpDuplicatesOnce() {
+        viewModelScope.launch {
+            try {
+                if (prefs.isDuplicateCleanupDone()) return@launch
+                val removed = repository.removeDuplicates()
+                prefs.setDuplicateCleanupDone()
+                if (removed > 0) {
+                    _uiState.update {
+                        it.copy(importMessage = "הוסרו $removed קופונים כפולים — ניתן לשחזר מטאב \"נמחקו\"")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // לא קריטי — ינוסה שוב בפתיחה הבאה
+            }
+        }
     }
 
     // ─── Observers ───

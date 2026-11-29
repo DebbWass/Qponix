@@ -146,7 +146,7 @@ class ImportManager @Inject constructor(
             // כלל ה-dedup של הקליטה (קוד+שולח+±24h) חל רק על רשומה חיה מהגיבוי;
             // רשומה מחוקה מהגיבוי לא תידחה בגלל עותק פעיל שנקלט מחדש.
             if (!c.isDeleted &&
-                CouponRepositoryImpl.isIntakeDuplicate(couponDao, c.couponCode, c.sender, c.receivedAt)
+                CouponRepositoryImpl.isIntakeDuplicate(couponDao, c.couponCode, c.sender, c.receivedAt, c.expiresAt)
             ) return true
         }
         return couponDao.findIdByFingerprint(c.couponCode, c.sender, c.createdAt) != null

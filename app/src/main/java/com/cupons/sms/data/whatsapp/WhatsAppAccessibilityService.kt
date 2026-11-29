@@ -44,11 +44,11 @@ class WhatsAppAccessibilityService : AccessibilityService() {
             try {
                 if (!prefs.whatsappEnabled.first()) return@launch
                 Log.d(TAG, "whatsapp notification received: texts=${message.texts.size}")
-                for (text in message.texts) {
+                for (entry in message.entries) {
                     val outcome = ingestor.ingest(
-                        sourceId   = WhatsAppNotificationExtractor.sourceId(message, text),
-                        sender     = message.sender,
-                        body       = text,
+                        sourceId   = WhatsAppNotificationExtractor.sourceId(message, entry.text),
+                        sender     = message.senderFor(entry),   // "WhatsApp - <שם השולח>"
+                        body       = entry.text,
                         receivedAt = message.postedAt
                     )
                     Log.d(TAG, "whatsapp ingest: $outcome")

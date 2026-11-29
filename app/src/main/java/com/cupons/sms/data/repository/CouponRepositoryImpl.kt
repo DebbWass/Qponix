@@ -7,6 +7,7 @@ import com.cupons.sms.data.db.dao.UsageLogDao
 import com.cupons.sms.data.db.entity.UsageLogEntity
 import com.cupons.sms.data.db.entity.toEntity
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.DuplicateRules
 import com.cupons.sms.domain.model.EditOutcome
 import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.Money
@@ -70,7 +71,9 @@ class CouponRepositoryImpl @Inject constructor(
      * @return rowId חדש, או -1 לכפילות / sms_id קיים.
      */
     override suspend fun insertCoupon(coupon: Coupon): Long = db.withTransaction {
-        if (coupon.smsId != null && isIntakeDuplicate(couponDao, coupon.couponCode, coupon.sender, coupon.receivedAt)) {
+        if (coupon.smsId != null &&
+            isIntakeDuplicate(couponDao, coupon.couponCode, coupon.sender, coupon.receivedAt, coupon.expiresAt)
+        ) {
             return@withTransaction -1L
         }
         couponDao.insert(coupon.toEntity())
@@ -207,6 +210,19 @@ class CouponRepositoryImpl @Inject constructor(
             EditOutcome.UPDATED
         }
 
+    /**
+     * ניקוי כפילויות קיימות לפי [DuplicateRules.findRedundant] — מחיקה רכה (ניתן לשחזר מ"נמחקו"),
+     * בטרנזקציה אחת. קופונים ידניים לא מוסרים.
+     * @return מספר הקופונים שהועברו ל"נמחקו"
+     */
+    override suspend fun removeDuplicates(): Int = db.withTransaction {
+        val coupons = couponDao.getAllForBackup().map { it.toDomain() }
+        val withHistory = usageLogDao.getAll().mapTo(HashSet()) { it.couponId }
+        val redundant = DuplicateRules.findRedundant(coupons, withHistory)
+        if (redundant.isNotEmpty()) couponDao.softDeleteMultiple(redundant)
+        redundant.size
+    }
+
     /** אישור קופון ממתין */
     override suspend fun approvePendingCoupon(couponId: Long) =
         couponDao.approvePending(couponId)
@@ -217,16 +233,24 @@ class CouponRepositoryImpl @Inject constructor(
         /** קידומת הערה לרשומת "תיקון יתרה" (amountUsed = 0) */
         const val CORRECTION_PREFIX = "תיקון יתרה"
 
-        /** חלון זמן לזיהוי אותה הודעה בין מסלולי קליטה (±24 שעות) */
-        const val INTAKE_DEDUP_WINDOW_MS = 24L * 60 * 60 * 1000
+        /** חלון זמן לזיהוי אותה הודעה בין מסלולי קליטה (±24 שעות) — [DuplicateRules] */
+        const val INTAKE_DEDUP_WINDOW_MS = DuplicateRules.SAME_MESSAGE_WINDOW_MS
 
-        /** כלל כפילויות הקליטה המשותף (קליטה + שחזור גיבוי) */
-        suspend fun isIntakeDuplicate(dao: CouponDao, code: String, sender: String, receivedAt: Long): Boolean =
+        /**
+         * כלל כפילויות הקליטה המשותף (קליטה + שחזור גיבוי):
+         *  1. אותה הודעה — אותו שולח + אותו קוד + ±24 שעות; או
+         *  2. אותו קופון — אותו קוד + אותו תאריך תפוגה מפורש (כל שולח, כל זמן).
+         * קוד שחוזר בלי תאריך תפוגה מחוץ לחלון — קופון נפרד (מבצעים חוזרים).
+         */
+        suspend fun isIntakeDuplicate(
+            dao: CouponDao, code: String, sender: String, receivedAt: Long, expiresAt: Long?
+        ): Boolean =
             dao.countIntakeDuplicates(
                 code, sender,
                 receivedAt - INTAKE_DEDUP_WINDOW_MS,
                 receivedAt + INTAKE_DEDUP_WINDOW_MS
-            ) > 0
+            ) > 0 ||
+                (expiresAt != null && dao.countSameCodeAndExpiry(code, expiresAt) > 0)
     }
 
     override fun getUsageLog(couponId: Long): Flow<List<UsageLog>> =

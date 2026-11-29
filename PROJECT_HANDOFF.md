@@ -10,14 +10,53 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — One-year expiry for coupons without a date (2026-11-29) ✅ COMPLETE
+## Current effort — Duplicate coupons + WhatsApp sender name (2026-11-29) ✅ COMPLETE
+
+Same branch/worktree as below (`claude/coupons-no-expiry-date-4bd751`, PR #3 open to `main`).
+**Status:** `testDebugUnitTest` **266/266** · `assembleDebug` SUCCESS · lint 0 errors.
+
+### Diagnosis (user's phone, DB copy — 520 coupons, 171 deleted)
+- 24 pairs of the same message stored twice (real-time synthetic `smsId` + later inbox scan), all created
+  ≤ 2026-06-06, i.e. before the v1.4 dedup — the code blocked new ones but nothing cleaned old ones.
+- WhatsApp forwards never matched: sender was always "WhatsApp" (and outside 24h).
+- Same promo re-sent in several messages (e.g. BLACK25 on 22/11 and 25/11, same expiry 30/11) = distinct by the
+  old rule. Recurring codes without expiry (e.g. "2596" ×11 over 3 years) are genuinely separate promos.
+
+### Decisions (approved by user: "ממש הכל")
+- **D21 — Same coupon:** same code (NOCASE) + same explicit `expires_at`, any sender/time — in addition to D11.
+  Without an expiry date, D11's ±24h same-sender rule remains the only rule.
+- **D22 — One-time cleanup:** soft delete (restorable); keeper = has history (usage log / notes / used / changed
+  balance) → manual → approved → first received → lowest id; manual coupons never removed; runs once on start
+  (flag `duplicate_cleanup_v1_done`, set only after success); home shows "הוסרו N קופונים כפולים". A simulation on
+  the phone DB copy predicts 36 coupons moved to "נמחקו".
+- **D23 — WhatsApp sender:** "WhatsApp - <name>" (user request). Groups: "WhatsApp - <sender> (<group>)".
+  Existing WhatsApp coupons keep "WhatsApp" (no reliable name to backfill).
+
+### What changed
+- New `domain/model/DuplicateRules` (`isSameCoupon`, `findRedundant`, `SAME_MESSAGE_WINDOW_MS`).
+- `CouponDao.countSameCodeAndExpiry`; `CouponRepositoryImpl.isIntakeDuplicate(…, expiresAt)` (intake + `ImportManager`);
+  `CouponRepository.removeDuplicates()`; `AppPreferences.isDuplicateCleanupDone/setDuplicateCleanupDone`;
+  `HomeViewModel.cleanUpDuplicatesOnce()` in `init`.
+- `WhatsAppNotificationExtractor`: `WhatsAppText(text, author)`, `WhatsAppMessage.entries` + `senderFor(entry)`;
+  reads `EXTRA_TITLE`, `EXTRA_CONVERSATION_TITLE`, `EXTRA_IS_GROUP_CONVERSATION`, `EXTRA_MESSAGES` (verified on the
+  phone with `dumpsys notification`). `WhatsAppAccessibilityService` ingests each entry with its sender.
+- No DB schema change.
+- Tests: `WhatsAppNotificationExtractorTest` 6→11, `IntakeDedupTest` 8→11.
+
+### Manual QA
+- Open the app once → message "הוסרו N קופונים כפולים"; check "נמחקו" contains only real copies; restore works.
+- WhatsApp: a coupon from a private chat, from a group, and a forwarded SMS coupon (→ not added again).
+
+---
+
+## Earlier in this branch — One-year expiry for coupons without a date (2026-11-29) ✅ COMPLETE
 
 Requested by the user: a coupon that has no expiry date and was received more than a year ago is treated as
 expired. Branch `claude/coupons-no-expiry-date-4bd751` (git worktree
 `.claude/worktrees/coupons-no-expiry-date-4bd751`), based on `main` after PR #2 (engineering review) was merged.
 Local commits only; no push/PR until the user asks.
 
-**Status:** `testDebugUnitTest` **258/258** · `assembleDebug` SUCCESS · lint 0 errors.
+**Status (at that commit):** `testDebugUnitTest` **258/258** · `assembleDebug` SUCCESS · lint 0 errors.
 
 ### Decisions
 - **D19 — Implicit expiry:** effective expiry = `expiresAt`, else `receivedAt` + **1 calendar year** (computed
@@ -44,7 +83,7 @@ Local commits only; no push/PR until the user asks.
   detail row; adding a future expiry date moves it back to "בתוקף"; statistics count it as expired.
 
 ### Exact next step
-Nothing is in a broken state. User's choice: push the branch / open a PR to `main`, and run the Manual QA above.
+Nothing is in a broken state. PR #3 (`main` ← this branch) is open; next: user review/merge and the Manual QA above.
 
 ---
 

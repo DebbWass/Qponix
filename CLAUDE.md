@@ -65,10 +65,13 @@ the new schema JSON, and an extended `RoomUpgradeTest`.
 Soft delete — coupons are never physically deleted; `is_deleted = 1` moves them to "Deleted" tab.
 Cross-DAO writes (`editDetails`, `markAsUsed`, backup restore) run inside `db.withTransaction {}`.
 Coupon actions follow the state policy in `Coupon.state` / `canEdit` / `canRestore` (enforced in the repository).
-Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) when a coupon
-with the same `sender` + `coupon_code` (case-insensitive) was received within ±24h — including deleted
-ones — checked and inserted in one transaction (real-time vs inbox scan vs WhatsApp re-posts). Manual
-coupons are exempt; the same code re-sent outside the window is a distinct coupon.
+Content dedup (`domain/model/DuplicateRules`): `insertCoupon` rejects an SMS/WhatsApp-sourced coupon
+(`smsId != null`) when a coupon with the same `coupon_code` (case-insensitive) exists — including deleted
+ones — with either the same `sender` received within ±24h (real-time vs inbox scan vs WhatsApp re-posts) or
+the same explicit `expires_at` (any sender/time: promo re-sent, SMS forwarded on WhatsApp). Checked and
+inserted in one transaction. Manual coupons are exempt; a code re-sent outside the window without an expiry
+date is a distinct coupon. `removeDuplicates()` applies the same rule to stored rows (soft delete, once on start).
+WhatsApp coupons are stored with sender `"WhatsApp - <chat sender>"` (`WhatsAppNotificationExtractor`).
 Real-time intake (SMS + WhatsApp) goes through `data/ingest/MessageIngestor` (parse → atomic insert →
 notification per `NewCouponNotificationPolicy`).
 

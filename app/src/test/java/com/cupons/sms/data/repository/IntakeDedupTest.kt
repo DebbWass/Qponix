@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.data.db.entity.CouponEntity
+import com.cupons.sms.data.db.entity.UsageLogEntity
+import com.cupons.sms.data.db.entity.toEntity
 import com.cupons.sms.domain.model.Coupon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -40,8 +42,57 @@ class IntakeDedupTest {
     @After
     fun teardown() = db.close()
 
-    private fun sms(code: String, sender: String, smsId: String, at: Long) =
-        Coupon(smsId = smsId, sender = sender, couponCode = code, receivedAt = at)
+    private fun sms(code: String, sender: String, smsId: String, at: Long, expires: Long? = null) =
+        Coupon(smsId = smsId, sender = sender, couponCode = code, receivedAt = at, expiresAt = expires)
+
+    private val day = 24 * hour
+
+    // ─── אותו קוד + אותו תאריך תפוגה = אותו קופון ───
+
+    @Test
+    fun `same promo from another sender days later is rejected (WhatsApp forward)`() = runTest {
+        val expiry = t0 + 10 * day
+        assertTrue(repo.insertCoupon(sms("BLACK25", "PAPA JOHNS", "1", t0, expiry)) > 0)
+        assertEquals(-1L, repo.insertCoupon(sms("black25", "WhatsApp - מיכאל", "wa1", t0 + 3 * day, expiry)))
+        // אותו מבצע שנשלח שוב באותו ערוץ, מחוץ לחלון 24 השעות
+        assertEquals(-1L, repo.insertCoupon(sms("BLACK25", "PAPA JOHNS", "2", t0 + 4 * day, expiry)))
+        assertEquals(1, db.couponDao().getAllForBackup().size)
+    }
+
+    @Test
+    fun `same code with a different expiry date is a distinct coupon`() = runTest {
+        assertTrue(repo.insertCoupon(sms("SALE25", "Store", "1", t0, t0 + 10 * day)) > 0)
+        assertTrue(repo.insertCoupon(sms("SALE25", "Store", "2", t0 + 60 * day, t0 + 70 * day)) > 0)
+    }
+
+    // ─── ניקוי כפילויות קיימות ───
+
+    @Test
+    fun `removeDuplicates soft-deletes stored copies and keeps the one with history`() = runTest {
+        val dao = db.couponDao()
+        val expiry = t0 + 10 * day
+        // נשמרו לפני הכללים הנוכחיים (הכנסה ישירה, בלי בדיקת כפילות)
+        val realtime  = dao.insert(sms("1588", "PAPA JOHNS", "PAPA JOHNS_$t0", t0).toEntity())
+        val scanned   = dao.insert(sms("1588", "PAPA JOHNS", "15429", t0).toEntity())
+        val sms1      = dao.insert(sms("BLACK25", "PAPA JOHNS", "17695", t0, expiry).toEntity())
+        val sms2      = dao.insert(sms("BLACK25", "PAPA JOHNS", "17746", t0 + 3 * day, expiry).toEntity())
+        val wa        = dao.insert(sms("BLACK25", "WhatsApp", "wa", t0 + 7 * day, expiry).toEntity())
+        val manual    = dao.insert(Coupon(sender = "ידני", couponCode = "BLACK25", receivedAt = t0 + 8 * day,
+                                          expiresAt = expiry).toEntity())
+        val recurring = dao.insert(sms("2596", "PAPA JOHNS", "r2", t0 + 30 * day).toEntity())
+        dao.insert(sms("2596", "PAPA JOHNS", "r1", t0).toEntity())
+        // לעותק השני של BLACK25 יש היסטוריית שימוש — הוא נשמר
+        db.usageLogDao().insert(UsageLogEntity(
+            couponId = sms2, amountUsed = 10.0, balanceAfter = 0.0, usedAt = t0 + 4 * day))
+
+        assertEquals(3, repo.removeDuplicates())
+
+        val deleted = dao.getAllForBackup().filter { it.isDeleted }.map { it.id }.toSet()
+        assertEquals(setOf(scanned, sms1, wa), deleted)
+        assertTrue(realtime !in deleted && sms2 !in deleted && manual !in deleted && recurring !in deleted)
+        // ריצה חוזרת — אין מה לנקות
+        assertEquals(0, repo.removeDuplicates())
+    }
 
     @Test
     fun `same message within 24h from another intake path is rejected`() = runTest {

@@ -107,6 +107,17 @@ interface CouponDao {
     """)
     suspend fun countIntakeDuplicates(code: String, sender: String, from: Long, to: Long): Int
 
+    /**
+     * "אותו קופון" ממקור אחר: אותו קוד (ללא הבחנה באותיות) + אותו תאריך תפוגה מפורש — בלי תלות
+     * בשולח ובזמן (מבצע שנשלח בכמה הודעות, SMS שהועבר בוואטסאפ). כולל קופונים שנמחקו.
+     */
+    @Query("""
+        SELECT COUNT(*) FROM coupons
+        WHERE coupon_code = :code COLLATE NOCASE
+          AND expires_at = :expiresAt
+    """)
+    suspend fun countSameCodeAndExpiry(code: String, expiresAt: Long): Int
+
     // ─── Write ───
 
     /**
