@@ -15,18 +15,18 @@
     <string name="sort_amount_desc">סכום (גדול לקטן)</string>
     <string name="sort_amount_asc">סכום (קטן לגדול)</string>
     <string name="sort_merchant">שם בית עסק</string>
-    <string name="home_search_placeholder">חפש לפי קוד, שם, טקסט…</string>
+    <string name="home_search_placeholder">{gender, select, male {חפש לפי קוד, שם, טקסט…} female {חפשי לפי קוד, שם, טקסט…} other {חיפוש לפי קוד, שם, טקסט…}}</string>
 
     <!-- כפתורים צפים -->
-    <string name="home_add_manual">הוסף ידנית</string>
-    <string name="home_cancel_scan">בטל סריקה</string>
-    <string name="home_scan_sms">סרוק SMS</string>
+    <string name="home_add_manual">{gender, select, male {הוסף ידנית} female {הוסיפי ידנית} other {הוספה ידנית}}</string>
+    <string name="home_cancel_scan">{gender, select, male {בטל סריקה} female {בטלי סריקה} other {ביטול סריקה}}</string>
+    <string name="home_scan_sms">{gender, select, male {סרוק SMS} female {סרקי SMS} other {סריקת SMS}}</string>
 
     <!-- בחירה מרובה -->
     <string name="home_selected_count">%1$d נבחרו</string>
-    <string name="home_unselect_all">בטל הכל</string>
+    <string name="home_unselect_all">{gender, select, male {בטל הכל} female {בטלי הכל} other {ביטול הבחירה}}</string>
     <string name="home_select_all">הכל</string>
-    <string name="home_delete_selected">מחק (%1$d)</string>
+    <string name="home_delete_selected">{gender, select, male {מחק} female {מחקי} other {מחיקה}} (%1$d)</string>
 
     <!-- ממתינים לאישור -->
     <plurals name="home_pending_title">
@@ -36,12 +36,12 @@
     </plurals>
     <string name="home_pending_code">קוד: %1$s</string>
     <string name="home_confidence_percent">%1$d%%</string>
-    <string name="home_pending_approve">אשר ✓</string>
-    <string name="home_pending_reject">דחה</string>
+    <string name="home_pending_approve">{gender, select, male {אשר} female {אשרי} other {אישור}} ✓</string>
+    <string name="home_pending_reject">{gender, select, male {דחה} female {דחי} other {דחייה}}</string>
 
     <!-- מצבים ריקים -->
     <string name="empty_active_title">אין קופונים פעילים</string>
-    <string name="empty_active_sub">לחצי על כפתור ה-SMS לסריקה</string>
+    <string name="empty_active_sub">{gender, select, male {לחץ על כפתור ה-SMS לסריקה} female {לחצי על כפתור ה-SMS לסריקה} other {לסריקה, יש ללחוץ על כפתור ה-SMS}}</string>
     <string name="empty_expiring_title">אין קופונים עומדים לפוג</string>
     <string name="empty_expiring_sub">כל הקופונים שלך עדיין רחוקים מפקיעה</string>
     <string name="empty_expired_title">אין קופונים פגי תוקף</string>

@@ -83,7 +83,8 @@ class MessageIngestor @Inject constructor(
                 couponCode   = parsed.couponCode,
                 merchantName = parsed.merchantName,
                 notice       = notice,
-                notifId      = (NEW_COUPON_NOTIF_BASE + insertedId % 100_000).toInt()
+                notifId      = (NEW_COUPON_NOTIF_BASE + insertedId % 100_000).toInt(),
+                gender       = prefs.grammaticalGender.first()
             )
         }
         return if (pending) IngestOutcome.SAVED_PENDING else IngestOutcome.SAVED

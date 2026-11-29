@@ -9,6 +9,7 @@ import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.NewCouponNotice
 import com.cupons.sms.util.NewCouponNotificationPolicy
 import com.cupons.sms.util.NotificationHelper
+import com.cupons.sms.util.GrammaticalGender
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -54,6 +55,7 @@ class MessageIngestorTest {
         every { prefs.customKeywords } returns flowOf(emptySet())
         every { prefs.customBlacklist } returns flowOf(emptySet())
         every { prefs.newCouponNotificationsEnabled } returns newCouponToggle
+        every { prefs.grammaticalGender } returns flowOf(GrammaticalGender.FEMALE)
         ingestor = MessageIngestor(SmsParser(), repo, prefs, notifier)
     }
 
@@ -64,7 +66,7 @@ class MessageIngestorTest {
     fun `confident coupon is saved and announced as new`() = runTest {
         val outcome = ingestor.ingest("s_1", "Store", autoBody, 1_000L)
         assertEquals(IngestOutcome.SAVED, outcome)
-        verify(exactly = 1) { notifier.notifyNewCoupon("AUTO7788", any(), NewCouponNotice.NEW, any()) }
+        verify(exactly = 1) { notifier.notifyNewCoupon("AUTO7788", any(), NewCouponNotice.NEW, any(), GrammaticalGender.FEMALE) }
     }
 
     @Test
@@ -72,7 +74,7 @@ class MessageIngestorTest {
         val outcome = ingestor.ingest("s_2", "Store", pendingBody, 1_000L)
         assertEquals(IngestOutcome.SAVED_PENDING, outcome)
         assertEquals("PEND5566", repo.getPendingCoupons().first().single().couponCode)
-        verify(exactly = 1) { notifier.notifyNewCoupon("PEND5566", any(), NewCouponNotice.PENDING, any()) }
+        verify(exactly = 1) { notifier.notifyNewCoupon("PEND5566", any(), NewCouponNotice.PENDING, any(), GrammaticalGender.FEMALE) }
     }
 
     @Test
@@ -80,7 +82,7 @@ class MessageIngestorTest {
         newCouponToggle.value = false
         assertEquals(IngestOutcome.SAVED, ingestor.ingest("s_3", "Store", autoBody, 1_000L))
         assertEquals(IngestOutcome.SAVED_PENDING, ingestor.ingest("s_4", "Other", pendingBody, 1_000L))
-        verify(exactly = 0) { notifier.notifyNewCoupon(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifier.notifyNewCoupon(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -88,7 +90,7 @@ class MessageIngestorTest {
         assertEquals(IngestOutcome.SAVED, ingestor.ingest("Store_1000", "Store", autoBody, 1_000L))
         // אותה הודעה מסריקת Inbox / עדכון התראה — מזהה מקור אחר, זמן קרוב
         assertEquals(IngestOutcome.DUPLICATE, ingestor.ingest("42", "Store", autoBody, 61_000L))
-        verify(exactly = 1) { notifier.notifyNewCoupon(any(), any(), any(), any()) }
+        verify(exactly = 1) { notifier.notifyNewCoupon(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -102,7 +104,7 @@ class MessageIngestorTest {
     fun `non coupon or blank text is ignored`() = runTest {
         assertEquals(IngestOutcome.NOT_A_COUPON, ingestor.ingest("s_5", "Mom", "מה שלומך?", 1_000L))
         assertEquals(IngestOutcome.NOT_A_COUPON, ingestor.ingest("s_6", "Mom", "   ", 1_000L))
-        verify(exactly = 0) { notifier.notifyNewCoupon(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifier.notifyNewCoupon(any(), any(), any(), any(), any()) }
     }
 
     @Test

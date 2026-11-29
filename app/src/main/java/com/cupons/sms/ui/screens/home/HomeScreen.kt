@@ -29,8 +29,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.cupons.sms.util.appPluralStringResource
+import com.cupons.sms.util.LocalGrammaticalGender
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ fun HomeScreen(
     viewModel     : HomeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val gender  = LocalGrammaticalGender.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query   by viewModel.searchQuery.collectAsStateWithLifecycle()
 
@@ -79,7 +81,7 @@ fun HomeScreen(
 
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(uiState.importMessage) {
-        uiState.importMessage?.let { snackbarHost.showSnackbar(it.resolve(context)); viewModel.dismissImportMessage() }
+        uiState.importMessage?.let { snackbarHost.showSnackbar(it.resolve(context, gender)); viewModel.dismissImportMessage() }
     }
 
     val pagerState = rememberPagerState(
@@ -151,12 +153,12 @@ fun HomeScreen(
                     // פעולות ימניות
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title),
+                            Icon(Icons.Default.Settings, contentDescription = appStringResource(R.string.settings_title),
                                 tint = Color.White.copy(alpha = 0.7f))
                         }
                         if (uiState.selectedTab != CouponTab.DELETED) {
                             IconButton(onClick = { showSortMenu = true }) {
-                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.home_sort),
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = appStringResource(R.string.home_sort),
                                     tint = Color.White.copy(alpha = 0.7f))
                             }
                             DropdownMenu(
@@ -165,7 +167,7 @@ fun HomeScreen(
                             ) {
                                 SortOrder.entries.forEach { order ->
                                     DropdownMenuItem(
-                                        text    = { Text(stringResource(order.labelRes)) },
+                                        text    = { Text(appStringResource(order.labelRes)) },
                                         onClick = { viewModel.onSortOrderChange(order); showSortMenu = false }
                                     )
                                 }
@@ -205,7 +207,7 @@ fun HomeScreen(
                             text = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text       = stringResource(tab.labelRes),
+                                        text       = appStringResource(tab.labelRes),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         fontSize   = 12.sp,
                                         color      = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f)
@@ -245,7 +247,7 @@ fun HomeScreen(
                         containerColor   = CardBackground,
                         contentColor     = PrimaryGreen
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_add_manual))
+                        Icon(Icons.Default.Add, contentDescription = appStringResource(R.string.home_add_manual))
                     }
                     // FAB ראשי — gradient
                     Box(
@@ -276,10 +278,10 @@ fun HomeScreen(
                                 color       = Color.White,
                                 strokeWidth = 2.5.dp
                             )
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.home_cancel_scan),
+                            Icon(Icons.Default.Close, contentDescription = appStringResource(R.string.home_cancel_scan),
                                 tint = Color.White, modifier = Modifier.size(14.dp))
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.home_scan_sms),
+                            Icon(Icons.Default.Refresh, contentDescription = appStringResource(R.string.home_scan_sms),
                                 tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                     }
@@ -371,7 +373,7 @@ private fun DarkSearchBar(query: String, onQueryChange: (String) -> Unit) {
         modifier      = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder   = { Text(stringResource(R.string.home_search_placeholder), color = TextSecondary) },
+        placeholder   = { Text(appStringResource(R.string.home_search_placeholder), color = TextSecondary) },
         leadingIcon   = { Icon(Icons.Default.Search, null, tint = TextSecondary) },
         trailingIcon  = {
             if (query.isNotEmpty()) {
@@ -424,17 +426,17 @@ private fun MultiSelectBottomBar(
                 verticalAlignment     = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
+                    Text(appStringResource(R.string.action_cancel), color = TextSecondary)
                 }
                 Text(
-                    stringResource(R.string.home_selected_count, selectedCount),
+                    appStringResource(R.string.home_selected_count, selectedCount),
                     fontWeight = FontWeight.Bold,
                     color      = TextPrimary
                 )
                 Row {
                     TextButton(onClick = onSelectAll) {
                         Text(
-                            stringResource(if (isAllSelected) R.string.home_unselect_all else R.string.home_select_all),
+                            appStringResource(if (isAllSelected) R.string.home_unselect_all else R.string.home_select_all),
                             color = PrimaryGreenLight
                         )
                     }
@@ -451,7 +453,7 @@ private fun MultiSelectBottomBar(
                                 Icon(Icons.Default.Delete, null, tint = Color.White,
                                     modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.home_delete_selected, selectedCount), color = Color.White,
+                                Text(appStringResource(R.string.home_delete_selected, selectedCount), color = Color.White,
                                     fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
@@ -502,7 +504,7 @@ private fun DeletedCouponCard(coupon: Coupon, onClick: () -> Unit, onRestore: ()
                     .clickable(onClick = onRestore)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text(stringResource(R.string.action_restore), color = PrimaryGreenLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(appStringResource(R.string.action_restore), color = PrimaryGreenLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
         }
     }
@@ -530,7 +532,7 @@ private fun PendingCouponsSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment     = Alignment.CenterVertically
             ) {
-                Text(pluralStringResource(R.plurals.home_pending_title, coupons.size, coupons.size),
+                Text(appPluralStringResource(R.plurals.home_pending_title, coupons.size, coupons.size),
                     fontWeight = FontWeight.Bold, color = TextPrimary)
                 IconButton(onClick = onCloseAll, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Default.Close, null, tint = TextSecondary)
@@ -575,7 +577,7 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                 Column {
                     Text(coupon.merchantName ?: coupon.sender,
                         fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.home_pending_code, coupon.couponCode),
+                    Text(appStringResource(R.string.home_pending_code, coupon.couponCode),
                         style = MaterialTheme.typography.bodySmall, color = PrimaryGreenLight)
                     // Confidence bar
                     Row(
@@ -605,7 +607,7 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                         }
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            stringResource(R.string.home_confidence_percent, (coupon.confidence * 100).toInt()),
+                            appStringResource(R.string.home_confidence_percent, (coupon.confidence * 100).toInt()),
                             color = TextSecondary, fontSize = 10.sp
                         )
                     }
@@ -613,9 +615,9 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
             }
             Row {
                 TextButton(onClick = onConfirm,
-                    colors = ButtonDefaults.textButtonColors(contentColor = StatusActive)) { Text(stringResource(R.string.home_pending_approve)) }
+                    colors = ButtonDefaults.textButtonColors(contentColor = StatusActive)) { Text(appStringResource(R.string.home_pending_approve)) }
                 TextButton(onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(contentColor = ErrorRed)) { Text(stringResource(R.string.home_pending_reject)) }
+                    colors = ButtonDefaults.textButtonColors(contentColor = ErrorRed)) { Text(appStringResource(R.string.home_pending_reject)) }
             }
         }
         if (expanded && !coupon.rawSmsBody.isNullOrBlank()) {
@@ -644,7 +646,7 @@ private fun EmptyState(tab: CouponTab) {
         CouponTab.ARCHIVED      -> Triple(Icons.Default.Archive, R.string.empty_archived_title, R.string.empty_archived_sub)
         CouponTab.DELETED       -> Triple(Icons.Default.DeleteOutline, R.string.empty_deleted_title, R.string.empty_deleted_sub)
     }
-    val (title, sub) = stringResource(titleRes) to stringResource(subRes)
+    val (title, sub) = appStringResource(titleRes) to appStringResource(subRes)
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(tab) { visible = true }

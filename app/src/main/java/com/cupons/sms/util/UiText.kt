@@ -31,29 +31,37 @@ sealed interface UiText {
     /** טקסט שאינו לתרגום (למשל הודעת שגיאה שכבר נפתרה) */
     data class Raw(val value: String) : UiText
 
-    fun resolve(resources: Resources): String = when (this) {
-        is Res    -> if (args.isEmpty()) resources.getString(id)
-                     else resources.getString(id, *resolveArgs(args, resources))
-        is Plural -> resources.getQuantityString(id, count, *resolveArgs(args, resources))
+    /** @param gender לשון הפנייה למחרוזות מגדריות (ראה [Gendered]) */
+    fun resolve(resources: Resources, gender: GrammaticalGender = GrammaticalGender.OTHER): String = when (this) {
+        is Res    -> Gendered.apply(
+                         if (args.isEmpty()) resources.getString(id)
+                         else resources.getString(id, *resolveArgs(args, resources, gender)),
+                         gender
+                     )
+        is Plural -> Gendered.apply(
+                         resources.getQuantityString(id, count, *resolveArgs(args, resources, gender)),
+                         gender
+                     )
         is Raw    -> value
     }
 
-    fun resolve(context: Context): String = resolve(context.resources)
+    fun resolve(context: Context, gender: GrammaticalGender = GrammaticalGender.OTHER): String =
+        resolve(context.resources, gender)
 
     companion object {
         fun res(@StringRes id: Int, vararg args: Any): UiText = Res(id, args.toList())
         fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): UiText =
             Plural(id, count, if (args.isEmpty()) listOf(count) else args.toList())
 
-        private fun resolveArgs(args: List<Any>, resources: Resources): Array<Any> =
-            args.map { if (it is UiText) it.resolve(resources) else it }.toTypedArray()
+        private fun resolveArgs(args: List<Any>, resources: Resources, gender: GrammaticalGender): Array<Any> =
+            args.map { if (it is UiText) it.resolve(resources, gender) else it }.toTypedArray()
     }
 }
 
-/** פתרון בתוך Composable — מתעדכן כשהקונפיגורציה (השפה) משתנה */
+/** פתרון בתוך Composable — מתעדכן כשהקונפיגורציה (השפה) או לשון הפנייה משתנות */
 @Composable
 @ReadOnlyComposable
 fun UiText.asString(): String {
     LocalConfiguration.current
-    return resolve(LocalContext.current.resources)
+    return resolve(LocalContext.current.resources, LocalGrammaticalGender.current)
 }

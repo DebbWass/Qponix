@@ -6,18 +6,18 @@
     <string name="keywords_detect_title">מילות זיהוי קופון</string>
     <string name="keywords_detect_sub">הוספת מילים שיגרמו לזיהוי SMS/WhatsApp כקופון</string>
     <string name="keywords_new_placeholder">מילה חדשה…</string>
-    <string name="keywords_add">הוסף</string>
-    <string name="keywords_remove">הסר</string>
-    <string name="keywords_empty">אין מילות מפתח מותאמות — הוסיפי מילים כדי לשפר את הזיהוי</string>
+    <string name="keywords_add">{gender, select, male {הוסף} female {הוסיפי} other {הוספה}}</string>
+    <string name="keywords_remove">{gender, select, male {הסר} female {הסירי} other {הסרה}}</string>
+    <string name="keywords_empty">אין מילות מפתח מותאמות — {gender, select, male {הוסף מילים כדי לשפר את הזיהוי} female {הוסיפי מילים כדי לשפר את הזיהוי} other {אפשר להוסיף מילים כדי לשפר את הזיהוי}}</string>
     <string name="keywords_blacklist_title">רשימה שחורה</string>
     <string name="keywords_blacklist_sub">הודעות המכילות מילים אלו יסוננו אוטומטית</string>
     <string name="keywords_block_placeholder">מילה לחסימה…</string>
-    <string name="keywords_block_add">הוסף לחסימה</string>
+    <string name="keywords_block_add">{gender, select, male {הוסף לחסימה} female {הוסיפי לחסימה} other {הוספה לחסימה}}</string>
     <string name="keywords_blacklist_empty">אין מילות חסימה מותאמות</string>
 
     <!-- סטטיסטיקות -->
     <string name="stats_title">סטטיסטיקות</string>
-    <string name="stats_refresh">רענן</string>
+    <string name="stats_refresh">{gender, select, male {רענן} female {רענני} other {רענון}}</string>
     <string name="stats_total_saved">חיסכון כולל</string>
     <string name="stats_value_lost">ערך שנאבד</string>
     <string name="stats_active">קופונים פעילים</string>
@@ -26,7 +26,7 @@
     <string name="stats_top_merchants">בתי עסק פופולריים</string>
     <string name="stats_monthly_usage">שימוש חודשי</string>
     <string name="stats_empty_title">אין עדיין נתונים</string>
-    <string name="stats_empty_sub">ממשו קופונים כדי לראות סטטיסטיקות</string>
+    <string name="stats_empty_sub">{gender, select, male {ממש קופונים כדי לראות סטטיסטיקות} female {ממשי קופונים כדי לראות סטטיסטיקות} other {הסטטיסטיקות יופיעו אחרי מימוש קופונים}}</string>
     <plurals name="stats_times_count">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.cupons.sms.util.GrammaticalGender
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -44,6 +45,10 @@ class AppPreferences @Inject constructor(
 
         // ─── WhatsApp ───
         private val WHATSAPP_ENABLED        = booleanPreferencesKey("whatsapp_enabled")
+
+        // ─── ממשק ───
+        /** לשון הפנייה בממשק העברי — שם ה-enum [GrammaticalGender]; חסר → ניטרלי */
+        private val UI_GRAMMATICAL_GENDER   = stringPreferencesKey("ui_grammatical_gender")
     }
 
     // ─── Rejected SMS IDs ───
@@ -168,5 +173,14 @@ class AppPreferences @Inject constructor(
 
     suspend fun setWhatsappEnabled(enabled: Boolean) {
         context.dataStore.edit { it[WHATSAPP_ENABLED] = enabled }
+    }
+
+    // ─── לשון פנייה (i18n — החלטה I4) ───
+
+    val grammaticalGender: Flow<GrammaticalGender> =
+        context.dataStore.data.map { GrammaticalGender.fromKey(it[UI_GRAMMATICAL_GENDER]) }
+
+    suspend fun setGrammaticalGender(gender: GrammaticalGender) {
+        context.dataStore.edit { it[UI_GRAMMATICAL_GENDER] = gender.name }
     }
 }

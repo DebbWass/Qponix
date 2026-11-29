@@ -18,5 +18,5 @@
     <!-- %1$s = שם העסק, %2$s = קוד -->
     <string name="notif_new_text">%1$s — קוד: %2$s</string>
     <string name="notif_pending_text">%1$s — קוד: %2$s. יש לאשר או לדחות באפליקציה</string>
-    <string name="notif_new_public">פתח את Qponix לפרטים</string>
+    <string name="notif_new_public">{gender, select, male {פתח את Qponix לפרטים} female {פתחי את Qponix לפרטים} other {לפרטים, יש לפתוח את Qponix}}</string>
 </resources>

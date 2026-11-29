@@ -4,6 +4,13 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Added — Selectable Hebrew addressing: male / female / neutral (2026-11-29)
+- Settings → "תצוגה" → "פנייה בממשק": זכר / נקבה / אחר (ניטרלי). Default: neutral phrasing. Applies immediately to
+  every screen, message and the new-coupon lock-screen notification text; stored in DataStore.
+- 47 strings that address the user have three forms (ICU `select`); e.g. "שמור" / "שמרי" / "שמירה".
+- Fixed: double spaces around "•" in the Detail screen were collapsed by Android resources.
+- 274 JVM tests (new `GenderedTest`, `GenderedResourcesTest`; `AppPreferencesTest` +1).
+
 ### Changed — Multi-language groundwork, phase 0: UI strings in resources (2026-11-29)
 - All Hebrew UI text moved from Kotlin into string resources (`res/values/strings*.xml`, Hebrew = default).
   No visible change except corrected Hebrew plurals ("יום אחד", "יומיים", "נמצא קופון חדש אחד", "פעם אחת").

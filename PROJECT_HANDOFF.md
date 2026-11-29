@@ -10,13 +10,13 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Multi-language support (Hebrew + English), phase 0 (2026-11-29) ✅ PHASE 0 COMPLETE
+## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ PHASES 0 + 0b COMPLETE
 
 Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
 (git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).
 Local commits only; no push/PR until the user asks. Full plan, options and risks: `docs/I18N_ASSESSMENT.md`.
 
-**Status:** `testDebugUnitTest` **264/264** · `assembleDebug` SUCCESS · lint 0 errors (41 warnings).
+**Status:** `testDebugUnitTest` **274/274** · `assembleDebug` SUCCESS · lint 0 errors (41 warnings).
 
 ### Decisions (user, 2026-11-29)
 - **I1 — Languages:** Hebrew and English only (UI and message parsing). Arabic/Russian out of scope for now.
@@ -40,13 +40,26 @@ Local commits only; no push/PR until the user asks. Full plan, options and risks
   `BackupRoundTripTest` resolve the `UiText` error before checking it does not quote file content.
 - Docs: I18N_ASSESSMENT (status), CHANGELOG, CLAUDE.md (language rules), TECH_SPEC §10, TESTING, README.
 
-### Manual QA (phase 0)
+### Phase 0b — what changed (selectable Hebrew addressing)
+- `util/Gendered.kt`: `GrammaticalGender`, `Gendered.apply` (ICU `select`), `LocalGrammaticalGender`,
+  `appStringResource` / `appPluralStringResource` — used everywhere instead of Compose `stringResource`.
+- 47 strings in `{gender, select, male {…} female {…} other {…}}` form (other = neutral). Default: neutral.
+- `AppPreferences.grammaticalGender` (`ui_grammatical_gender`); `MainActivity` provides it; `UiText.resolve(…, gender)`;
+  `NotificationHelper.notifyNewCoupon(…, gender)` from `MessageIngestor`.
+- Settings → "תצוגה" → "פנייה בממשק" (FilterChips), gated by `R.bool.gender_selectable`.
+- Fix: double spaces around "•" in two Detail strings were collapsed by aapt → escaped.
+- Tests: `GenderedTest` (5), `GenderedResourcesTest` (4, incl. source scan), `AppPreferencesTest` +1.
+  **Updated:** `MessageIngestorTest` verifies the new `gender` argument (stubbed FEMALE).
+- Emulator check (API 35, English system): live switching, persistence across restart, Home/Settings/Add in all
+  three forms. Limitation: Hebrew plural forms follow the system language's plural rules ("2 ימים" on a
+  non-Hebrew system; "יומיים" on Hebrew phones — covered by an `iw` unit test).
+
+### Manual QA (phase 0 + 0b)
 - On a device in Hebrew: every screen, dialog, snackbar, toast and notification reads as before (except the
   corrected plurals). Settings slider: "יום אחד" / "יומיים" / "5 ימים".
 
 ### Exact next step
-Ask the user before continuing. Next planned phase: **0b — selectable Hebrew gender** (ICU `select` for ~30
-gendered strings, DataStore preference, Settings row), then **1 — English UI** (`values-en`, remove forced RTL,
+Ask the user before continuing. Next planned phase: **1 — English UI** (`values-en`, remove forced RTL,
 AppCompat per-app language + picker, notification locale fix, bidi isolation), then **2 — English messages +
 month-first dates** (regression tests first).
 

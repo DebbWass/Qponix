@@ -287,7 +287,7 @@ Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offl
 
 ## 5. Phased plan
 
-**Status (29/11/2026): Phase 0 ✅ done** — see "Phase 0 — what was done" below. Next: Phase 0b (Hebrew gender).
+**Status (29/11/2026): Phase 0 ✅ and Phase 0b ✅ done** — see "what was done" below. Next: Phase 1 (English UI).
 
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
@@ -316,6 +316,25 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 - Not yet: forced RTL is still in `MainActivity` (Phase 1); localized display of the stored markers is only needed
   once English exists (Phase 1).
 - Tests: 264/264 (new `UiTextTest`, 6); ViewModel tests now assert resource IDs instead of Hebrew text.
+
+### Phase 0b — what was done
+
+- `util/Gendered.kt`: `GrammaticalGender` (MALE / FEMALE / OTHER), `Gendered.apply` (ICU `android.icu.text.MessageFormat`
+  `select`; strings without `{gender` are returned untouched), `LocalGrammaticalGender`, and `appStringResource` /
+  `appPluralStringResource`, which replace the Compose `stringResource` everywhere in the UI.
+- 47 strings rewritten as `{gender, select, male {…} female {…} other {…}}`; neutral = noun / infinitive / impersonal
+  ("שמירה", "אפשר לנסות שוב", "לסריקה, יש ללחוץ…", "במיקום לבחירתך"). Two strings that were feminine and one plural
+  imperative ("ממשו") now follow the choice.
+- Preference `ui_grammatical_gender` in `AppPreferences` (default neutral); `MainActivity` provides it to the UI;
+  `UiText.resolve(…, gender)` for ViewModel messages (snackbars); `MessageIngestor` passes it to the new-coupon
+  notification (lock-screen text).
+- Settings: new "תצוגה → פנייה בממשק" section with זכר / נקבה / אחר (ניטרלי), shown when `R.bool.gender_selectable`
+  is true (to be false in `values-en`).
+- Fixed in passing: Android collapsed the double spaces around "•" in two Detail strings → escaped ` `.
+- Verified on an emulator (API 35): live switching, persistence after restart, Home / Settings / Add texts in all three
+  forms. Known limitation: Hebrew plural forms ("יומיים") follow the *system* language's plural rules, so on a
+  non-Hebrew system they show "2 ימים" (correct on Hebrew phones; English phones will get English UI in Phase 1).
+- Tests: 274/274 (`GenderedTest` 5, `GenderedResourcesTest` 4 incl. a source scan, `AppPreferencesTest` +1).
 
 ## 6. Recommendation and first step
 

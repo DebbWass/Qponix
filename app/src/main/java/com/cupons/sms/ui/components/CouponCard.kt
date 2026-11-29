@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -161,7 +161,7 @@ fun CouponCard(
                                 )
                                 if (coupon.isExpired) {
                                     Text(
-                                        text       = stringResource(R.string.card_expired),
+                                        text       = appStringResource(R.string.card_expired),
                                         style      = MaterialTheme.typography.labelSmall,
                                         color      = ErrorRed,
                                         fontWeight = FontWeight.SemiBold
@@ -169,7 +169,7 @@ fun CouponCard(
                                 }
                                 if (isExpiringSoon && !coupon.isExpired) {
                                     Text(
-                                        text       = stringResource(R.string.card_expiring_soon),
+                                        text       = appStringResource(R.string.card_expiring_soon),
                                         style      = MaterialTheme.typography.labelSmall,
                                         color      = SecondaryAmber,
                                         fontWeight = FontWeight.SemiBold
@@ -248,7 +248,7 @@ fun CouponCard(
                                 )
                                 Icon(
                                     Icons.Default.ContentCopy,
-                                    contentDescription = stringResource(R.string.action_copy),
+                                    contentDescription = appStringResource(R.string.action_copy),
                                     tint     = PrimaryGreen.copy(alpha = 0.5f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -273,7 +273,7 @@ fun CouponCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (coupon.expiresAt != null) {
                                 Text(
-                                    text  = stringResource(R.string.card_until, formatDate(coupon.expiresAt)),
+                                    text  = appStringResource(R.string.card_until, formatDate(coupon.expiresAt)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (coupon.isExpired) ErrorRed else TextSecondary
                                 )
@@ -287,7 +287,7 @@ fun CouponCard(
                                     ) {
                                         Icon(
                                             Icons.Default.MoreVert,
-                                            contentDescription = stringResource(R.string.card_options),
+                                            contentDescription = appStringResource(R.string.card_options),
                                             tint     = TextSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -297,7 +297,7 @@ fun CouponCard(
                                         onDismissRequest = { showMenu = false }
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.card_mark_used)) },
+                                            text = { Text(appStringResource(R.string.card_mark_used)) },
                                             onClick = { showMenu = false; onMarkUsed() },
                                             leadingIcon = {
                                                 Icon(Icons.Default.CheckCircle, null, tint = StatusActive)

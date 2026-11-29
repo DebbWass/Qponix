@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- הוספת קופון ידנית (AddCouponScreen / AddCouponViewModel) -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
-    <string name="add_title">Qponix — הוסף קופון</string>
-    <string name="add_subtitle">הזן את פרטי הקופון ידנית</string>
-    <string name="add_back">חזור</string>
+    <string name="add_title">Qponix — {gender, select, male {הוסף קופון} female {הוסיפי קופון} other {הוספת קופון}}</string>
+    <string name="add_subtitle">{gender, select, male {הזן את פרטי הקופון ידנית} female {הזיני את פרטי הקופון ידנית} other {הזנה ידנית של פרטי הקופון}}</string>
+    <string name="add_back">{gender, select, male {חזור} female {חזרי} other {חזרה}}</string>
     <string name="add_code_label">קוד הקופון *</string>
     <string name="add_code_placeholder">לדוגמה: SUMMER2026</string>
     <string name="add_section_business">פרטי העסק</string>
@@ -15,10 +15,10 @@
     <string name="add_expiry_label">תאריך תפוגה</string>
     <string name="add_section_notes">הערות</string>
     <string name="add_notes_placeholder">הערות נוספות…</string>
-    <string name="add_save">שמור קופון</string>
+    <string name="add_save">{gender, select, male {שמור קופון} female {שמרי קופון} other {שמירת קופון}}</string>
 
     <!-- AddCouponViewModel -->
     <string name="add_error_code_required">קוד הקופון הוא שדה חובה</string>
     <string name="add_error_invalid_url">כתובת לא תקינה (לדוגמה shop.co.il)</string>
-    <string name="add_error_save_failed">השמירה נכשלה — נסה שוב</string>
+    <string name="add_error_save_failed">השמירה נכשלה — {gender, select, male {נסה שוב} female {נסי שוב} other {אפשר לנסות שוב}}</string>
 </resources>

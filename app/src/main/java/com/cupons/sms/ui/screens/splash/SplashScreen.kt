@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -243,7 +243,7 @@ fun SplashScreen(onSplashComplete: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text      = stringResource(R.string.splash_tagline),
+                    text      = appStringResource(R.string.splash_tagline),
                     style     = TextStyle(
                         brush     = Brush.horizontalGradient(
                             listOf(PrimaryGreenLight, GradientEnd.copy(alpha = 0.8f))

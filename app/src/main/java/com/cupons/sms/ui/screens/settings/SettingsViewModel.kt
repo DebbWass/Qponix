@@ -9,6 +9,7 @@ import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.ExportResult
+import com.cupons.sms.util.GrammaticalGender
 import com.cupons.sms.util.ImportManager
 import com.cupons.sms.util.ImportResult
 import com.cupons.sms.util.SystemAccess
@@ -74,6 +75,17 @@ class SettingsViewModel @Inject constructor(
         started      = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
+
+    /** לשון הפנייה בממשק העברי (זכר / נקבה / ניטרלי) */
+    val grammaticalGender: StateFlow<GrammaticalGender> = prefs.grammaticalGender.stateIn(
+        scope        = viewModelScope,
+        started      = SharingStarted.WhileSubscribed(5_000),
+        initialValue = GrammaticalGender.OTHER
+    )
+
+    fun setGrammaticalGender(gender: GrammaticalGender) {
+        viewModelScope.launch { prefs.setGrammaticalGender(gender) }
+    }
 
     private val _backupState = MutableStateFlow(BackupUiState())
     val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()

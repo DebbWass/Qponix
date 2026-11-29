@@ -2,13 +2,13 @@
 <!-- מסך פרטי קופון (DetailScreen / DetailViewModel) -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
     <!-- דיאלוג מימוש -->
-    <string name="detail_mark_used_title">סמן כממומש?</string>
+    <string name="detail_mark_used_title">{gender, select, male {סמן כממומש?} female {סמני כממומש?} other {לסמן כממומש?}}</string>
     <string name="detail_mark_used_text">הקופון יועבר לארכיון. ניתן לצפות בו בארכיון.</string>
     <string name="detail_mark_used_confirm">מימשתי</string>
 
     <!-- כותרת -->
     <string name="detail_title">פרטי קופון</string>
-    <string name="detail_pager_position">קופון %1$d מתוך %2$d  •  החלק לניווט</string>
+    <string name="detail_pager_position">קופון %1$d מתוך %2$d \u0020•\u0020 {gender, select, male {החלק לניווט} female {החליקי לניווט} other {החלקה לניווט}}</string>
     <string name="detail_not_found">הקופון לא נמצא (ייתכן שנמחק)</string>
     <string name="detail_cannot_open_link">לא ניתן לפתוח את הקישור</string>
 
@@ -28,15 +28,15 @@
     <!-- מצבים ופעולות -->
     <string name="detail_banner_used">הקופון מומש — לצפייה בלבד</string>
     <string name="detail_banner_deleted">הקופון נמחק — יש לשחזר אותו לפני כל פעולה</string>
-    <string name="detail_restore_coupon">שחזר קופון</string>
-    <string name="detail_update_balance">עדכן יתרה</string>
-    <string name="detail_open_redeem_site">פתח אתר מימוש</string>
+    <string name="detail_restore_coupon">{gender, select, male {שחזר קופון} female {שחזרי קופון} other {שחזור קופון}}</string>
+    <string name="detail_update_balance">{gender, select, male {עדכן יתרה} female {עדכני יתרה} other {עדכון יתרה}}</string>
+    <string name="detail_open_redeem_site">{gender, select, male {פתח אתר מימוש} female {פתחי אתר מימוש} other {פתיחת אתר מימוש}}</string>
 
     <!-- היסטוריית שימוש -->
     <string name="detail_log_correction">תיקון יתרה</string>
     <string name="detail_log_used">נוצל: %1$s</string>
     <!-- %1$s = יתרה, %2$s = תאריך ושעה -->
-    <string name="detail_log_balance_after">יתרה לאחר מכן: %1$s  •  %2$s</string>
+    <string name="detail_log_balance_after">יתרה לאחר מכן: %1$s \u0020•\u0020 %2$s</string>
 
     <!-- דיאלוג עדכון פרטים -->
     <string name="detail_edit_title">עדכון פרטים</string>
@@ -51,7 +51,7 @@
     <string name="detail_msg_no_change">לא בוצע שינוי</string>
     <string name="detail_error_not_editable">לא ניתן לערוך קופון ממומש או מחוק</string>
     <string name="detail_error_not_found">הקופון לא נמצא</string>
-    <string name="detail_error_save_failed">השמירה נכשלה — לא בוצע שינוי. נסה שוב.</string>
+    <string name="detail_error_save_failed">השמירה נכשלה — לא בוצע שינוי. {gender, select, male {נסה שוב.} female {נסי שוב.} other {אפשר לנסות שוב.}}</string>
     <string name="detail_msg_already_closed">הקופון כבר מומש או נמחק</string>
     <string name="detail_msg_action_failed">הפעולה נכשלה</string>
     <string name="detail_msg_delete_failed">המחיקה נכשלה</string>

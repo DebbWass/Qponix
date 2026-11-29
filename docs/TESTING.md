@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**264 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**274 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -38,7 +38,7 @@
 | `data/db/UsageLogDaoTest` (5) | Robolectric + Room | אגרגציות, FK CASCADE |
 | `data/db/MigrationTest` (4) | Robolectric | סכימת v1 ידנית → מיגרציה 1→2→3 + שרידות נתונים |
 | `data/db/RoomUpgradeTest` (4) | Robolectric + Room | קובצי DB אמיתיים v1 ו-v2 (קופונים + usage_log) נפתחים דרך Room עם המיגרציות ואימות הסכמה; נתיב מיגרציה חסר נכשל; `app/schemas/.../3.json` תואם את הישויות |
-| `data/prefs/AppPreferencesTest` (8) | Robolectric + DataStore | הוספה/הסרה אטומית, ניקוי פסיקים, IDs שנדחו, ברירות מחדל |
+| `data/prefs/AppPreferencesTest` (9) | Robolectric + DataStore | הוספה/הסרה אטומית, ניקוי פסיקים, IDs שנדחו, ברירות מחדל |
 | `util/BackupRoundTripTest` (19) | Robolectric + Room | round-trip v3 + מיפוי יומן, היקף snapshot (מחוקים/ממתינים), השמטת טקסט הודעות, תאימות v1/v2 (יומן יתום), אימות מלא לפני כתיבה (רשומה אחרונה פגומה / טיפוס שגוי), rollback + ניסיון חוזר, שחזור כפול אידמפוטנטי (כולל ידניים), כתיבה ל-URI של SAF והצלחה/כישלון של חותמת הגיבוי |
 | `privacy/PrivacyTest` (6) | Robolectric + ShadowLog | אין קוד/שולח/טקסט הודעה בלוג (parser, ייבוא Inbox, שחזור פגום); `allowBackup=false`; data_extraction_rules מחריג הכול מענן ומהעברה בין מכשירים |
 | `domain/usecase/ImportFromSmsUseCaseTest` (5) | MockK + Room | פיצול auto/pending, אידמפוטנטיות, שמירת pending, סטטוס סריקה (מלאה/חלקית/נכשלה/ללא הרשאה), ספירת כפילויות |
@@ -56,6 +56,8 @@
 | `data/db/StatisticsQueriesTest` (1) | Robolectric + Room | שימוש כולל וחודשי לפי מטבע, רשומות תיקון לא נספרות |
 | `util/SafeUrlTest` (6) | Robolectric | http/https תקינים, השלמת https://, דחיית javascript:/intent:/file:/ריק, אין handler → false, פתיחה תקינה, `ExpiryRules` + המעבר הבא |
 | `util/UiTextTest` (6) | Robolectric (`iw`) | i18n שלב 0: `UiText` נפתר למחרוזות העברית הקודמות, ארגומנטים ו-`UiText` מקונן, צורות רבים בעברית (יום אחד / יומיים / 5 ימים), שגיאת גיבוי עם שם שדה מתורגם, שוויון לפי מזהה משאב |
+| `util/GenderedTest` (5) | Robolectric | i18n שלב 0b: בחירת ענף ICU `select` לזכר/נקבה/ניטרלי, טקסט ללא תבנית (כולל גרש) לא משתנה, מספרים מעוצבים נשמרים, מפתח לא מוכר → ניטרלי |
+| `util/GenderedResourcesTest` (4) | Robolectric (`iw`) | כל ~47 המחרוזות המגדריות נפתרות נקי לשלוש הצורות ושונות זו מזו; דוגמאות (כפתור, משפט עם קידומת, ארגומנט מספרי, רווחים כפולים סביב •); מחרוזת לא מגדרית לא משתנה; סריקת קוד: אין `stringResource`/`pluralStringResource` ישירים בממשק |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |
 
 עזרים: `testutil/MainDispatcherRule` (מחליף `Dispatchers.Main` ל-`StandardTestDispatcher`).

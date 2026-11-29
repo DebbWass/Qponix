@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- בחירת לשון פנייה רלוונטית רק לממשק העברי; ב-values-en (שלב 1) יוגדר false -->
+    <bool name="gender_selectable">true</bool>
+</resources>

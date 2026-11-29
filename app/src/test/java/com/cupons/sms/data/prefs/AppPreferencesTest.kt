@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.cupons.sms.util.GrammaticalGender
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -91,5 +92,15 @@ class AppPreferencesTest {
         assertEquals(3, prefs.notificationDaysBefore.first())
         prefs.setNotificationDaysBefore(7)
         assertEquals(7, prefs.notificationDaysBefore.first())
+    }
+
+    @Test
+    fun `grammatical gender round-trips and can return to neutral`() = runTest {
+        prefs.setGrammaticalGender(GrammaticalGender.FEMALE)
+        assertEquals(GrammaticalGender.FEMALE, prefs.grammaticalGender.first())
+        prefs.setGrammaticalGender(GrammaticalGender.MALE)
+        assertEquals(GrammaticalGender.MALE, prefs.grammaticalGender.first())
+        prefs.setGrammaticalGender(GrammaticalGender.OTHER)
+        assertEquals(GrammaticalGender.OTHER, prefs.grammaticalGender.first())
     }
 }

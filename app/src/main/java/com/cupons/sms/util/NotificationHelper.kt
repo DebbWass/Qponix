@@ -121,7 +121,13 @@ class NotificationHelper @Inject constructor(
     /**
      * התראת קליטה (קופון חדש / ממתין לאישור). במסך נעול מוצגת גרסה ציבורית ללא קוד המימוש.
      */
-    fun notifyNewCoupon(couponCode: String, merchantName: String?, notice: NewCouponNotice, notifId: Int) {
+    fun notifyNewCoupon(
+        couponCode: String,
+        merchantName: String?,
+        notice: NewCouponNotice,
+        notifId: Int,
+        gender: GrammaticalGender = GrammaticalGender.OTHER
+    ) {
         val merchant = merchantName ?: context.getString(R.string.notif_new_default_merchant)
         val title = when (notice) {
             NewCouponNotice.NEW     -> context.getString(R.string.notif_new_title)
@@ -140,7 +146,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_NEW, title, context.getString(R.string.notif_new_public)))
+            .setPublicVersion(publicVersion(CHANNEL_NEW, title, Gendered.apply(context.getString(R.string.notif_new_public), gender)))
             .build()
 
         safeNotify(notifId, notification)

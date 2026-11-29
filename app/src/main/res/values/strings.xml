@@ -8,12 +8,12 @@
     <!-- פעולות משותפות -->
     <string name="action_back">חזרה</string>
     <string name="action_cancel">ביטול</string>
-    <string name="action_open_settings">פתח הגדרות</string>
+    <string name="action_open_settings">{gender, select, male {פתח הגדרות} female {פתחי הגדרות} other {פתיחת ההגדרות}}</string>
     <string name="action_enter">כניסה</string>
-    <string name="action_copy">העתק</string>
-    <string name="action_save">שמור</string>
-    <string name="action_delete">מחק</string>
-    <string name="action_restore">שחזר</string>
+    <string name="action_copy">{gender, select, male {העתק} female {העתיקי} other {העתקה}}</string>
+    <string name="action_save">{gender, select, male {שמור} female {שמרי} other {שמירה}}</string>
+    <string name="action_delete">{gender, select, male {מחק} female {מחקי} other {מחיקה}}</string>
+    <string name="action_restore">{gender, select, male {שחזר} female {שחזרי} other {שחזור}}</string>
 
     <string name="coupon_code_copied">הקוד הועתק ✓</string>
 
@@ -26,7 +26,7 @@
 
     <!-- שדה תאריך (DateInputField) -->
     <string name="date_picker_ok">אישור</string>
-    <string name="date_picker_open">בחר תאריך מתאריכון</string>
+    <string name="date_picker_open">{gender, select, male {בחר תאריך מתאריכון} female {בחרי תאריך מתאריכון} other {בחירת תאריך מתאריכון}}</string>
 
     <!-- מסך פתיחה -->
     <string name="splash_tagline">הקופונים שלך, במקום אחד</string>
