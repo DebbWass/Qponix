@@ -4,6 +4,18 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Added — English coupon messages and US-style dates (2026-11-29)
+- Month-first dates: `12/31/2026` is now read as 31 December (was rejected). An ambiguous date like `05/06/2027`
+  is decided by other dates in the message, Hebrew text (always day/month), the sender's remembered order, which
+  reading is a plausible expiry, or a +1 (US/Canada) sender; otherwise day/month as before.
+- Detail screen: for an ambiguous date, "it may be month/day — expires on July 8, 2027" with "Use this date"; the
+  choice is remembered for that sender, so its next messages are read correctly.
+- Settings: "Dates in English messages" — day/month (default) or month/day.
+- English dates in words ("Dec 31, 2026", "31st December 2026", "valid until Jan 5").
+- More English phrasings: "your promo code is X", "promo code X", "gift card code X", eGift; login / security /
+  2FA / delivery messages are ignored; £ amounts.
+- Tests first: 5 regression "pins" + `SmsParserEnglishTest` (19). 315 JVM tests.
+
 ### Added — English UI and in-app language choice (2026-11-29)
 - Full English translation (`values-en`). The app follows the phone language by default (English phone → English,
   any other language → Hebrew); Settings → "תצוגה / Display" → language: Phone language / עברית / English.

@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.cupons.sms.data.sms.DateOrder
 import com.cupons.sms.util.GrammaticalGender
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -102,5 +103,25 @@ class AppPreferencesTest {
         assertEquals(GrammaticalGender.MALE, prefs.grammaticalGender.first())
         prefs.setGrammaticalGender(GrammaticalGender.OTHER)
         assertEquals(GrammaticalGender.OTHER, prefs.grammaticalGender.first())
+    }
+
+    @Test
+    fun `sender date order is remembered per sender and replaced on change`() = runTest {
+        prefs.setSenderDateOrder("Amazon", DateOrder.MDY)
+        prefs.setSenderDateOrder("WhatsApp - Dana | shop", DateOrder.DMY)
+        prefs.setSenderDateOrder("Amazon", DateOrder.DMY)
+        val orders = prefs.senderDateOrders.first()
+        assertEquals(DateOrder.DMY, orders["Amazon"])
+        assertEquals(DateOrder.DMY, orders["WhatsApp - Dana | shop"])
+        assertEquals(DateOrder.DMY, prefs.dateHints().senderOrders["Amazon"])
+    }
+
+    @Test
+    fun `english date order setting round-trips`() = runTest {
+        prefs.setEnglishDateOrder(DateOrder.MDY)
+        assertEquals(DateOrder.MDY, prefs.englishDateOrder.first())
+        assertEquals(DateOrder.MDY, prefs.dateHints().englishDefault)
+        prefs.setEnglishDateOrder(DateOrder.DMY)
+        assertEquals(DateOrder.DMY, prefs.englishDateOrder.first())
     }
 }

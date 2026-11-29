@@ -3,7 +3,7 @@
 The Qponix Android app is getting **multi-language support (Hebrew + English)**. The assessment and all user
 decisions are in `docs/I18N_ASSESSMENT.md`. **Phase 0 (all UI strings moved to resources, `UiText` in
 ViewModels), Phase 0b (selectable Hebrew addressing male/female/neutral) and Phase 1 (English UI + in-app
-language picker) are complete** and committed locally. Work in the git worktree
+language picker) and Phase 2 (English messages + month-first dates) are complete** and committed locally. Work in the git worktree
 `D:\AI_Agents\CuponsSMS\.claude\worktrees\gallant-ramanujan-41f486`
 (branch `claude/gallant-ramanujan-41f486`). **Talk to the user in Hebrew.**
 
@@ -14,7 +14,7 @@ language picker) are complete** and committed locally. Work in the git worktree
    dates, §5 phased plan).
 2. `git status` and `git log --oneline -10` — the last commits should be the assessment docs and phase 0.
 3. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **286/286** tests, `assembleDebug` SUCCESS, lint **0 errors**.
+   Expected: **315/315** tests, `assembleDebug` SUCCESS, lint **0 errors**.
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -24,7 +24,9 @@ language picker) are complete** and committed locally. Work in the git worktree
 - Phase 0b ✅ — `util/Gendered.kt` (ICU `select`, `appStringResource`), Settings "פנייה בממשק", default neutral.
 - Phase 1 ✅ — `values-en`, `util/AppLanguage` (AppCompat per-app locales), Settings language chips, direction from
   `R.bool.ui_is_rtl`, `ContentDirection` for message content, localized notifications.
-- Next (ask the user first): **2** English messages + month-first dates (I18N_ASSESSMENT §3.2–3.3, tests first).
+- Phase 2 ✅ — `SmsParser.resolveExpiry` ladder + `DateHints` (per-sender memory, English default), textual
+  dates, English labels/blocklist; Detail "Use this date" card; Settings English-date order.
+- Next (user's choice): push / PR; device QA on Android 8–12; follow-ups listed in I18N_ASSESSMENT Phase 2.
 - Remaining (user's choice): push the branch / open a PR to `main`; device Manual QA in `PROJECT_HANDOFF.md`.
 
 ## Rules

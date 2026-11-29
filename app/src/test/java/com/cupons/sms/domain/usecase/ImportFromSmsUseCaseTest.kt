@@ -65,7 +65,7 @@ class ImportFromSmsUseCaseTest {
 
     @Test
     fun `high-confidence messages are auto-imported, low ones pending`() = runTest {
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(
             rawMsg("1", "AUTO1", needsConfirm = false, conf = 0.8f),
             rawMsg("2", "PEND1", needsConfirm = true, conf = 0.5f)
         )
@@ -79,7 +79,7 @@ class ImportFromSmsUseCaseTest {
 
     @Test
     fun `second run imports zero due to content dedup`() = runTest {
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(
             rawMsg("1", "AUTO1", needsConfirm = false, conf = 0.8f)
         )
         val useCase = ImportFromSmsUseCase(smsReader, repo, prefs)
@@ -92,7 +92,7 @@ class ImportFromSmsUseCaseTest {
 
     @Test
     fun `pending coupon is stored with is_pending flag`() = runTest {
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(
             rawMsg("9", "PENDX", needsConfirm = true, conf = 0.55f)
         )
         val useCase = ImportFromSmsUseCase(smsReader, repo, prefs)
@@ -108,22 +108,22 @@ class ImportFromSmsUseCaseTest {
     @Test
     fun `empty complete scan is distinguished from a failed one`() = runTest {
         val useCase = ImportFromSmsUseCase(smsReader, repo, prefs)
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan()
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan()
         assertEquals(ScanStatus.COMPLETE, useCase().status)
 
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(scanned = 0, failed = 2)
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(scanned = 0, failed = 2)
         assertEquals(ScanStatus.FAILED, useCase().status)
 
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(scanned = 1, failed = 1)
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(scanned = 1, failed = 1)
         assertEquals(ScanStatus.PARTIAL, useCase().status)
 
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(scanned = 0, denied = true)
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(scanned = 0, denied = true)
         assertEquals(ScanStatus.PERMISSION_DENIED, useCase().status)
     }
 
     @Test
     fun `duplicates are counted and pending keeps confidence`() = runTest {
-        coEvery { smsReader.readAll(any(), any(), any()) } returns scan(
+        coEvery { smsReader.readAll(any(), any(), any(), any()) } returns scan(
             rawMsg("1", "SAME1", needsConfirm = false, conf = 0.8f),
             rawMsg("2", "SAME1", needsConfirm = false, conf = 0.8f),   // אותה הודעה, sms_id אחר
             rawMsg("3", "PEND2", needsConfirm = true, conf = 0.55f)

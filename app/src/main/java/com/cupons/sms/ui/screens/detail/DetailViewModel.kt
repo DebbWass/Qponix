@@ -7,6 +7,9 @@ import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.EditOutcome
 import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.UsageLog
+import com.cupons.sms.data.prefs.AppPreferences
+import com.cupons.sms.data.sms.DateOrder
+import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.util.UiText
 import dagger.assisted.Assisted
@@ -29,6 +32,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
     private val repository: CouponRepository,
+    private val parser: SmsParser,
+    private val prefs: AppPreferences,
     @Assisted val couponId: Long
 ) : ViewModel() {
 
@@ -51,12 +56,44 @@ class DetailViewModel @AssistedInject constructor(
 
     private suspend fun reloadCoupon() {
         val coupon = repository.getCouponById(couponId)
+        val suggestion = expirySuggestion(coupon)
         _uiState.update {
             it.copy(
-                coupon    = coupon,
-                isLoading = false,
-                notFound  = coupon == null
+                coupon           = coupon,
+                isLoading        = false,
+                notFound         = coupon == null,
+                expirySuggestion = suggestion
             )
+        }
+    }
+
+    /**
+     * תאריך דו-משמעי (i18n — החלטה I5): אם התאריך השמור הוא בדיוק ברירת המחדל שהמפענח בחר כשאף כלל
+     * לא הכריע, מציעים את הקריאה השנייה (יום/חודש ↔ חודש/יום). תאריך שהמשתמש ערך בעצמו — לא נוגעים.
+     */
+    private suspend fun expirySuggestion(coupon: Coupon?): ExpirySuggestion? {
+        if (coupon == null || !coupon.canEdit) return null
+        val body = coupon.rawSmsBody ?: return null
+        val current = coupon.expiresAt ?: return null
+        val resolution = runCatchingNonCancel {
+            parser.resolveExpiry(body, coupon.sender, coupon.receivedAt, prefs.dateHints())
+        } ?: return null
+        if (!resolution.ambiguous || resolution.expiresAt != current) return null
+        val alternative = resolution.alternative ?: return null
+        val order = resolution.alternativeOrder ?: return null
+        return ExpirySuggestion(alternative, order)
+    }
+
+    /**
+     * המשתמש בחר בקריאה השנייה של התאריך: מעדכן את התוקף (אותו מסלול אטומי של עריכה)
+     * וזוכר את סדר התאריכים של השולח — הודעות הבאות ממנו יפוענחו כך אוטומטית.
+     */
+    fun applyExpirySuggestion() {
+        val suggestion = _uiState.value.expirySuggestion ?: return
+        val sender = _uiState.value.coupon?.sender ?: return
+        viewModelScope.launch {
+            runCatchingNonCancel { prefs.setSenderDateOrder(sender, suggestion.order) }
+            updateDetailsAndBalance(newBalance = null, note = null, expiry = ExpiryEdit.Set(suggestion.alternative))
         }
     }
 
@@ -181,7 +218,7 @@ class DetailViewModel @AssistedInject constructor(
         _uiState.update { it.copy(editError = null) }
     }
 
-    private inline fun runCatchingNonCancel(block: () -> EditOutcome): EditOutcome? =
+    private inline fun <T> runCatchingNonCancel(block: () -> T): T? =
         try {
             block()
         } catch (e: CancellationException) {
@@ -204,5 +241,10 @@ data class DetailUiState(
     /** שגיאת שמירה — הדיאלוג נשאר פתוח עם הערכים שהוזנו */
     val editError: UiText? = null,
     /** עולה בכל שמירה שהסתיימה בהצלחה — המסך סוגר את הדיאלוג כשהערך משתנה */
-    val editCompletedCount: Int = 0
+    val editCompletedCount: Int = 0,
+    /** הצעה לקרוא את התאריך בסדר השני (יום/חודש ↔ חודש/יום) — רק לתאריך דו-משמעי שלא נערך */
+    val expirySuggestion: ExpirySuggestion? = null
 )
+
+/** @param alternative התאריך בקריאה השנייה · @param order הסדר שלה (נשמר לשולח אם נבחר) */
+data class ExpirySuggestion(val alternative: Long, val order: DateOrder)

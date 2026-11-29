@@ -39,6 +39,11 @@
     <string name="detail_log_balance_after">יתרה לאחר מכן: %1$s \u0020•\u0020 %2$s</string>
 
     <!-- דיאלוג עדכון פרטים -->
+    <!-- תאריך דו-משמעי בהודעה (i18n — החלטה I5). %1$s = התאריך בקריאה השנייה, החודש במילים -->
+    <string name="detail_expiry_maybe_mdy">ייתכן שהתאריך בהודעה כתוב כחודש/יום (בסגנון אמריקאי). אם כן — התוקף הוא %1$s.</string>
+    <string name="detail_expiry_maybe_dmy">ייתכן שהתאריך בהודעה כתוב כיום/חודש. אם כן — התוקף הוא %1$s.</string>
+    <string name="detail_expiry_use_alternative">{gender, select, male {עדכן לתאריך הזה} female {עדכני לתאריך הזה} other {עדכון לתאריך הזה}}</string>
+
     <string name="detail_edit_title">עדכון פרטים</string>
     <string name="detail_edit_new_balance">יתרה חדשה (%1$s)</string>
     <string name="detail_edit_expiry">תאריך תפוגה (ריק = ללא תוקף)</string>

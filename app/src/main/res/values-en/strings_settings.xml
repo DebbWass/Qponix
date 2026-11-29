@@ -56,6 +56,10 @@
     <string name="settings_manage_keywords">Manage keywords</string>
     <string name="settings_manage_keywords_sub">Add or remove words used to detect coupons</string>
     <string name="settings_section_statistics">Statistics</string>
+    <string name="settings_english_dates_title">Dates in English messages</string>
+    <string name="settings_english_dates_sub">When a date like 05/06 could be read both ways and the message gives no other hint</string>
+    <string name="settings_english_dates_dmy">Day/month (31/12)</string>
+    <string name="settings_english_dates_mdy">Month/day (12/31)</string>
     <string name="settings_view_statistics">View statistics</string>
     <string name="settings_view_statistics_sub">Savings, expired coupons, popular businesses</string>
 

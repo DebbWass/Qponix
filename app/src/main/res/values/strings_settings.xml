@@ -60,6 +60,11 @@
     <string name="settings_manage_keywords">ניהול מילות מפתח</string>
     <string name="settings_manage_keywords_sub">הוספה/הסרה של מילים לזיהוי קופונים</string>
     <string name="settings_section_statistics">סטטיסטיקות</string>
+    <!-- תאריכים בהודעות באנגלית (i18n — החלטה I5) -->
+    <string name="settings_english_dates_title">תאריכים בהודעות באנגלית</string>
+    <string name="settings_english_dates_sub">כשתאריך כמו 05/06 יכול להתפרש בשתי דרכים ואין רמז אחר בהודעה</string>
+    <string name="settings_english_dates_dmy">יום/חודש (31/12)</string>
+    <string name="settings_english_dates_mdy">חודש/יום (12/31)</string>
     <string name="settings_view_statistics">צפייה בסטטיסטיקות</string>
     <string name="settings_view_statistics_sub">חיסכון, קופונים שפגו, בתי עסק פופולריים</string>
 

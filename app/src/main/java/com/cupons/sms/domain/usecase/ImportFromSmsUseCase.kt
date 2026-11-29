@@ -48,7 +48,7 @@ class ImportFromSmsUseCase @Inject constructor(
         Log.d(TAG, "idsToSkip: ${idsToSkip.size} (existing=${existingIds.size}, rejected=${rejectedIds.size})")
 
         // סריקה — SmsReader מדלג אוטומטית על idsToSkip
-        val scan = smsReader.readAll(idsToSkip, customKeywords, customBlacklist)
+        val scan = smsReader.readAll(idsToSkip, customKeywords, customBlacklist, prefs.dateHints())
         val status = when {
             scan.permissionDenied -> ScanStatus.PERMISSION_DENIED
             scan.sourcesScanned == 0 && scan.sourcesFailed > 0 -> ScanStatus.FAILED

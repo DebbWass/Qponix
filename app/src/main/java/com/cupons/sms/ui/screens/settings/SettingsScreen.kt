@@ -41,6 +41,7 @@ import com.cupons.sms.R
 import com.cupons.sms.util.NotificationHelper
 import com.cupons.sms.util.NotificationStatus
 import com.cupons.sms.ui.theme.*
+import com.cupons.sms.data.sms.DateOrder
 import com.cupons.sms.util.AppLanguageOption
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.GrammaticalGender
@@ -61,6 +62,7 @@ fun SettingsScreen(
     val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
     val selectedGender by viewModel.grammaticalGender.collectAsStateWithLifecycle()
     val selectedLanguage by viewModel.language.collectAsStateWithLifecycle()
+    val englishDateOrder by viewModel.englishDateOrder.collectAsStateWithLifecycle()
 
     // מצב אפקטיבי מתרענן בכל חזרה למסך — משקף שלילה/ביטול מאוחרים בהגדרות המערכת
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSystemStatus() }
@@ -416,6 +418,8 @@ fun SettingsScreen(
                     subtitle = appStringResource(R.string.settings_manage_keywords_sub),
                     onClick  = onNavigateToKeywords
                 )
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 8.dp))
+                EnglishDateOrderSelector(selected = englishDateOrder, onSelect = viewModel::setEnglishDateOrder)
             }
 
             // ─── סקשן סטטיסטיקות ───
@@ -494,6 +498,36 @@ fun SettingsScreen(
 }
 
 // ─── רכיבי עזר ───
+
+/** סדר ברירת מחדל לתאריך דו-משמעי בהודעות באנגלית (05/06 = 5 ביוני או 6 במאי) */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EnglishDateOrderSelector(selected: DateOrder, onSelect: (DateOrder) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(appStringResource(R.string.settings_english_dates_title), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(appStringResource(R.string.settings_english_dates_sub), color = TextSecondary, fontSize = 12.sp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            listOf(
+                DateOrder.DMY to R.string.settings_english_dates_dmy,
+                DateOrder.MDY to R.string.settings_english_dates_mdy
+            ).forEach { (order, label) ->
+                FilterChip(
+                    selected = selected == order,
+                    onClick  = { onSelect(order) },
+                    label    = { Text(appStringResource(label)) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PrimaryGreen,
+                        selectedLabelColor     = Color.White,
+                        labelColor             = TextSecondary
+                    )
+                )
+            }
+        }
+    }
+}
 
 /** בחירת שפת הממשק: לפי הטלפון / עברית / English (שמות השפות תמיד בשפתן) */
 @OptIn(ExperimentalLayoutApi::class)

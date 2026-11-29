@@ -10,13 +10,13 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ PHASES 0 + 0b + 1 COMPLETE
+## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ ALL PHASES (0, 0b, 1, 2) COMPLETE
 
 Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
 (git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).
 Local commits only; no push/PR until the user asks. Full plan, options and risks: `docs/I18N_ASSESSMENT.md`.
 
-**Status:** `testDebugUnitTest` **286/286** · `assembleDebug` SUCCESS · lint 0 errors (42 warnings).
+**Status:** `testDebugUnitTest` **315/315** · `assembleDebug` SUCCESS · lint 0 errors (42 warnings).
 
 ### Decisions (user, 2026-11-29)
 - **I1 — Languages:** Hebrew and English only (UI and message parsing). Arabic/Russian out of scope for now.
@@ -68,15 +68,27 @@ Local commits only; no push/PR until the user asks. Full plan, options and risks
   and fixed: needed `ContentDirection`); switch to Hebrew immediate; English notification + channel names.
 - Not verified: a device on Android 8–12 (the `localizedContext` path is unit-tested only).
 
-### Manual QA (phases 0 + 0b + 1)
+### Phase 2 — what changed (English messages + month-first dates)
+- Tests first: `SmsParserRegressionTest` +5 pins (green on old code), `SmsParserEnglishTest` (19, red → green).
+- `data/sms/DateHints.kt` (`DateOrder`, `DateHints`, `ExpiryResolution`); `SmsParser.resolveExpiry` ladder,
+  textual-date normalization, new code patterns 4b/4c/4d, blocklist + stopwords, £.
+- `AppPreferences`: `senderDateOrders` / `setSenderDateOrder`, `englishDateOrder`, `dateHints()`; hints passed by
+  `MessageIngestor`, `SmsReader.readAll(…, hints)`, `ImportFromSmsUseCase`, Settings rescan.
+- `DetailViewModel(repository, parser, prefs, couponId)`: `expirySuggestion` + `applyExpirySuggestion()`;
+  Detail amber card. Settings: English-date order chips (Keywords section).
+- **Updated tests:** `DetailViewModelTest` (new constructor, +3), `ImportFromSmsUseCaseTest` / `PrivacyTest`
+  (`readAll` stubs take the 4th `hints` argument), `AppPreferencesTest` +2.
+- Emulator: 12/31/2026 → 31 Dec; ambiguous date + suggestion; swap → 6 May; sender memory applied to the next SMS.
+
+### Manual QA (phases 0 + 0b + 1 + 2)
 - Android 8–12 device: pick English in-app → screens and a new-coupon notification are in English.
 - On a device in Hebrew: every screen, dialog, snackbar, toast and notification reads as before (except the
   corrected plurals). Settings slider: "יום אחד" / "יומיים" / "5 ימים".
 
 ### Exact next step
-Ask the user before continuing. Next planned phase: **2 — English messages + month-first dates**
-(`docs/I18N_ASSESSMENT.md` §3.2–3.3; regression tests in `SmsParserRegressionTest` first; real English sample
-messages from the user would help).
+The Hebrew + English plan is complete. User's choice next: push the branch / open a PR to `main`; device QA
+(Android 8–12); optional follow-ups in `docs/I18N_ASSESSMENT.md` (Phase 2 "Not done"); real English sample
+messages from the user would still help tune the parser.
 
 ---
 

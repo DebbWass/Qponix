@@ -287,7 +287,7 @@ Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offl
 
 ## 5. Phased plan
 
-**Status (29/11/2026): Phases 0 ✅, 0b ✅ and 1 ✅ done** — see "what was done" below. Next: Phase 2 (English messages + month-first dates).
+**Status (29/11/2026): Phases 0 ✅, 0b ✅, 1 ✅ and 2 ✅ done** — see "what was done" below. Hebrew + English scope (decision 1) complete.
 
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
@@ -360,6 +360,26 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
   notification + English channel names.
 - Tests: 286/286 (`EnglishUiTest` 6, `AppLanguageTest` 5, `SettingsViewModelTest` +1).
 
+### Phase 2 — what was done (English messages + month-first dates)
+
+- Tests first: 5 "pin" tests in `SmsParserRegressionTest` (passed on the old code), then `SmsParserEnglishTest` (19).
+- `data/sms/DateHints.kt`: `DateOrder`, `DateHints`, `ExpiryResolution`. `SmsParser.resolveExpiry` implements the
+  §3.3 ladder; `parse(…, hints)` and `extractExpiryOnly(…, sender, hints)`; `ParsedSmsData.expiryAmbiguous`.
+- Textual dates ("Dec 31, 2026", "31st December 2026", "Jan 5" after an expiry word) → ISO before the ladder.
+- English labels: "… code is X", "promo / gift card / coupon code X" (no colon), eGift; blocklist for login /
+  security / 2FA / password-reset / delivery messages; `£`/GBP.
+- `AppPreferences`: `sender_date_orders` (per-sender memory), `english_date_order` (setting), `dateHints()`; passed
+  by `MessageIngestor`, `ImportFromSmsUseCase`→`SmsReader`, Settings rescan, `DetailViewModel`.
+- Detail: amber card "the date may be month/day — then it expires on July 8, 2027" + "Use this date" → saves via
+  `editDetails` and remembers the sender's order. Shown only when the stored date is still the ladder's default.
+- Settings → Keywords section: "Dates in English messages" — day/month (default) / month/day.
+- Verified on the emulator: `12/31/2026` read as 31 Dec; ambiguous `05/06/2027` saved as 5 June + suggestion;
+  "Use this date" → 6 May; a later message from the same sender was read month-first automatically.
+- Not done (possible follow-ups): the Settings rescan only fills coupons *without* a date, so it does not re-read
+  older dated coupons of a sender after its order is learned; business name is still not taken from the message
+  body when the sender is a phone number ("Unknown sender").
+- Tests: 315/315.
+
 ## 6. Recommendation and first step
 
 - **Recommended first step: Phase 0 only** — extract strings to Hebrew resources with `UiText`, no visible change. It is pure refactoring guarded by the existing 258 tests, removes the main blocker for any future language, and fixes the 1/2-day plural wording along the way.
@@ -374,7 +394,7 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 3. ✅ **Content language (29/11/2026): only the UI is translated.** Coupons and received messages stay in their original language (typical user: lives in Israel, prefers English UI, receives Hebrew coupons) — §2.6.
 4. ✅ **Hebrew gender (29/11/2026): user-selectable — זכר / נקבה / אחר**, where *אחר* uses neutral phrasing — §2.7. Default until chosen: neutral (proposed).
 
-5. ✅ **Numeric dates in messages (29/11/2026): day-first by default, plus month-first (US) support as proposed in §3.3 — approved**, including the Detail swap hint, per-sender memory and the optional Settings choice for English messages.
+5. ✅ **Numeric dates in messages (29/11/2026): day-first by default, plus month-first (US) support as proposed in §3.3 — approved and implemented (Phase 2)**, including the Detail swap hint, per-sender memory and the optional Settings choice for English messages.
 
 **Decisions still needed from the user before implementation:**
 6. Can the user provide ~15–20 real (anonymised) English coupon messages for the parser tests?

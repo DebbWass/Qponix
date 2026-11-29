@@ -51,7 +51,7 @@ class MessageIngestor @Inject constructor(
 
         val customKeywords  = prefs.customKeywords.first().toList()
         val customBlacklist = prefs.customBlacklist.first().toList()
-        val parsed = parser.parse(body, sender, receivedAt, customKeywords, customBlacklist)
+        val parsed = parser.parse(body, sender, receivedAt, customKeywords, customBlacklist, prefs.dateHints())
             ?: return IngestOutcome.NOT_A_COUPON
 
         val pending = parsed.requiresUserConfirmation

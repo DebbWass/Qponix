@@ -88,7 +88,7 @@ class PrivacyTest {
         every { prefs.customKeywords } returns flowOf(setOf("מילה-פרטית"))
         every { prefs.customBlacklist } returns flowOf(emptySet())
         val parsed = SmsParser().parse(body, sender, 1000L)!!
-        coEvery { reader.readAll(any(), any(), any()) } returns SmsScanResult(
+        coEvery { reader.readAll(any(), any(), any(), any()) } returns SmsScanResult(
             listOf(
                 RawSmsMessage("1", sender, body, 1000L, parsed),
                 RawSmsMessage("2", sender, body, 1000L, parsed.copy(requiresUserConfirmation = true))

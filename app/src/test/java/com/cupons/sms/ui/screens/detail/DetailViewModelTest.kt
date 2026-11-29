@@ -1,5 +1,9 @@
 package com.cupons.sms.ui.screens.detail
 
+import com.cupons.sms.data.prefs.AppPreferences
+import com.cupons.sms.data.sms.DateHints
+import com.cupons.sms.data.sms.DateOrder
+import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.EditOutcome
 import com.cupons.sms.domain.model.ExpiryEdit
@@ -19,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModelTest {
@@ -27,10 +32,26 @@ class DetailViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repo: CouponRepository = mockk(relaxed = true)
+    private val prefs: AppPreferences = mockk(relaxed = true) {
+        coEvery { dateHints() } returns DateHints()
+    }
 
     private fun vmFor(couponId: Long): DetailViewModel {
         every { repo.getUsageLog(couponId) } returns flowOf(emptyList())
-        return DetailViewModel(repo, couponId)
+        return DetailViewModel(repo, SmsParser(), prefs, couponId)
+    }
+
+    private fun at(year: Int, month: Int, day: Int): Long = Calendar.getInstance().apply {
+        set(year, month - 1, day, 12, 0, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    /** קופון ממסרון באנגלית עם תאריך דו-משמעי שנשמר בקריאת ברירת המחדל (יום/חודש) */
+    private fun ambiguousCoupon(id: Long, expiresAt: Long? = null): Coupon {
+        val body = "Your code: AMBIG123 valid until 05/06/2027"
+        val received = at(2026, 6, 15)
+        val stored = expiresAt ?: SmsParser().resolveExpiry(body, "Store", received).expiresAt
+        return Coupon(id = id, smsId = "s$id", sender = "Store", couponCode = "AMBIG123", rawSmsBody = body,
+            receivedAt = received, expiresAt = stored)
     }
 
     @Test
@@ -164,5 +185,41 @@ class DetailViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isMarkedUsed)
+    }
+
+    // ─── i18n שלב 2: תאריך דו-משמעי (I5) ───
+
+    @Test
+    fun `ambiguous default date offers the month-first reading`() = runTest {
+        coEvery { repo.getCouponById(7) } returns ambiguousCoupon(7)
+        val vm = vmFor(7)
+        advanceUntilIdle()
+        val s = vm.uiState.value.expirySuggestion
+        assertEquals(DateOrder.MDY, s?.order)
+        val c = Calendar.getInstance().apply { timeInMillis = s!!.alternative }
+        assertEquals(listOf(2027, 5, 6), listOf(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)))
+    }
+
+    @Test
+    fun `a date the user edited is never second-guessed`() = runTest {
+        coEvery { repo.getCouponById(8) } returns ambiguousCoupon(8, expiresAt = at(2027, 1, 1))
+        val vm = vmFor(8)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.expirySuggestion)
+    }
+
+    @Test
+    fun `applying the suggestion saves the date and remembers the sender order`() = runTest {
+        coEvery { repo.getCouponById(9) } returns ambiguousCoupon(9)
+        coEvery { repo.editDetails(9, null, any(), null) } returns EditOutcome.UPDATED
+        val vm = vmFor(9)
+        advanceUntilIdle()
+        val alternative = vm.uiState.value.expirySuggestion!!.alternative
+
+        vm.applyExpirySuggestion()
+        advanceUntilIdle()
+
+        coVerify { prefs.setSenderDateOrder("Store", DateOrder.MDY) }
+        coVerify { repo.editDetails(9, null, ExpiryEdit.Set(alternative), null) }
     }
 }

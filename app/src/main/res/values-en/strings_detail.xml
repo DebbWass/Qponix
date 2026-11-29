@@ -31,6 +31,10 @@
     <string name="detail_log_used">Used: %1$s</string>
     <string name="detail_log_balance_after">Balance after: %1$s \u0020•\u0020 %2$s</string>
 
+    <string name="detail_expiry_maybe_mdy">The date in the message may be written month/day (US style). If so, it expires on %1$s.</string>
+    <string name="detail_expiry_maybe_dmy">The date in the message may be written day/month. If so, it expires on %1$s.</string>
+    <string name="detail_expiry_use_alternative">Use this date</string>
+
     <string name="detail_edit_title">Update details</string>
     <string name="detail_edit_new_balance">New balance (%1$s)</string>
     <string name="detail_edit_expiry">Expiry date (empty = no expiry)</string>

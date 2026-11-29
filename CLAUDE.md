@@ -57,6 +57,10 @@ Active tab for user confirmation/rejection. Confidence is clamped to `[0,1]`.
 Codes keep their original casing. A weak code (letters-only without an explicit label) or several amounts
 without value context cap confidence at 0.59 → pending. Dates are strictly validated (`java.time`).
 Parser changes must start with regression tests in `SmsParserRegressionTest`.
+Hebrew and English messages are parsed regardless of the UI language. Numeric dates: day-first by default; a
+decision ladder (`SmsParser.resolveExpiry`, `DateHints` from `AppPreferences.dateHints()`) handles month-first
+(US) dates — see `docs/I18N_ASSESSMENT.md` §3.3. Textual English dates ("Dec 31, 2026") are normalized to ISO.
+Every parse entry point must pass the hints (`MessageIngestor`, `SmsReader`, Settings rescan, Detail).
 
 ## Database
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).

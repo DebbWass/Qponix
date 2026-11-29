@@ -57,7 +57,8 @@ class SmsReader @Inject constructor(
     suspend fun readAll(
         idsToSkip: Set<String>,
         customKeywords: List<String> = emptyList(),
-        customBlacklist: List<String> = emptyList()
+        customBlacklist: List<String> = emptyList(),
+        hints: DateHints = DateHints()
     ): SmsScanResult = withContext(Dispatchers.IO) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS)
             != PackageManager.PERMISSION_GRANTED
@@ -118,7 +119,7 @@ class SmsReader @Inject constructor(
                         val body   = it.getString(bodyCol) ?: ""
                         val date   = it.getLong(dateCol)
 
-                        val parsed = parser.parse(body, sender, date, customKeywords, customBlacklist)
+                        val parsed = parser.parse(body, sender, date, customKeywords, customBlacklist, hints)
                             ?: continue
 
                         results.add(RawSmsMessage(smsId, sender, body, date, parsed))

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.cupons.sms.R
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
+import com.cupons.sms.data.sms.DateOrder
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.AppLanguageController
 import com.cupons.sms.util.AppLanguageOption
@@ -94,6 +95,17 @@ class SettingsViewModel @Inject constructor(
         if (option == _language.value) return
         _language.value = option
         appLanguage.set(option)
+    }
+
+    /** ברירת מחדל לתאריך דו-משמעי בהודעות באנגלית (יום/חודש או חודש/יום) — I5 */
+    val englishDateOrder: StateFlow<DateOrder> = prefs.englishDateOrder.stateIn(
+        scope        = viewModelScope,
+        started      = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DateOrder.DMY
+    )
+
+    fun setEnglishDateOrder(order: DateOrder) {
+        viewModelScope.launch { prefs.setEnglishDateOrder(order) }
     }
 
     fun setGrammaticalGender(gender: GrammaticalGender) {
@@ -199,11 +211,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val coupons = dao.getCouponsWithNoExpiry()
+                val hints = prefs.dateHints()
                 // פרסור (CPU) מחוץ ל-Main thread
                 val found = withContext(computeDispatcher) {
                     coupons.mapNotNull { entity ->
                         val body = entity.rawSmsBody ?: return@mapNotNull null
-                        smsParser.extractExpiryOnly(body, entity.receivedAt)?.let { entity.id to it }
+                        smsParser.extractExpiryOnly(body, entity.receivedAt, entity.sender, hints)?.let { entity.id to it }
                     }
                 }
                 found.forEach { (id, expiresAt) -> dao.updateExpiresAt(id, expiresAt) }

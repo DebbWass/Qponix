@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cupons.sms.R
+import com.cupons.sms.data.sms.DateOrder
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.CouponState
 import com.cupons.sms.domain.model.ExpiryEdit
@@ -268,6 +270,17 @@ private fun CouponDetailPage(
 
             // ─── כרטיס ראשי ───
             item { MainInfoCard(coupon, clipboardManager, context) }
+
+            // ─── תאריך דו-משמעי: הצעה לקרוא אותו בסדר השני (I5) ───
+            uiState.expirySuggestion?.let { suggestion ->
+                item {
+                    ExpirySuggestionCard(
+                        suggestion = suggestion,
+                        enabled    = !uiState.isSaving,
+                        onApply    = viewModel::applyExpirySuggestion
+                    )
+                }
+            }
 
             // ─── כפתורי פעולה ───
             item {
@@ -564,6 +577,45 @@ private fun ReadOnlyBanner(text: String) {
             Icon(Icons.Default.Lock, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(text, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/**
+ * "התאריך בהודעה יכול להיקרא גם כ-6 במאי 2027" + כפתור. בחירה מעדכנת את התוקף וזוכרת את
+ * סדר התאריכים של השולח, כך שהודעות הבאות ממנו יפוענחו נכון מראש.
+ */
+@Composable
+private fun ExpirySuggestionCard(suggestion: ExpirySuggestion, enabled: Boolean, onApply: () -> Unit) {
+    // החודש במילים ("6 במאי 2027" / "May 6, 2027") — כדי שלא יתבלבל עם התאריך המספרי שמעליו
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(suggestion.alternative, locale) {
+        java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG, locale).format(Date(suggestion.alternative))
+    }
+    Surface(
+        shape    = RoundedCornerShape(14.dp),
+        color    = SecondaryAmber.copy(alpha = 0.12f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = SecondaryAmber, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    appStringResource(
+                        if (suggestion.order == DateOrder.MDY) R.string.detail_expiry_maybe_mdy
+                        else R.string.detail_expiry_maybe_dmy,
+                        date
+                    ),
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            TextButton(onClick = onApply, enabled = enabled, modifier = Modifier.align(Alignment.End)) {
+                Text(appStringResource(R.string.detail_expiry_use_alternative), color = SecondaryAmber, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
