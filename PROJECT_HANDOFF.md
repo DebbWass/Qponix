@@ -10,7 +10,198 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort
+## Current effort — Engineering review remediation (started 2026-11-26)
+
+Source: `docs/ENGINEERING_REVIEW.md` (status table at its top). Work happens on branch
+`claude/cuponssms-code-review-10b684` (git worktree `.claude/worktrees/cuponssms-code-review-10b684`).
+One local commit per completed stage; no push/PR until the user asks.
+
+**Gating rule (unchanged):** a stage is complete only when `testDebugUnitTest` is fully green,
+`assembleDebug` succeeds, and lint has 0 errors. Never skip/disable failing tests. Tests that asserted the
+*old buggy behavior* may be updated to the new required behavior — always called out explicitly.
+
+### Baseline (2026-11-26)
+`assembleDebug` SUCCESS · `testDebugUnitTest` **116/116** (docs said 115; the multi-delete commit added one) ·
+lint **0 errors, 47 warnings**.
+
+### Stages
+| # | Review section | Status |
+|---|---|---|
+| 1 | Balance, usage history, editing | ✅ COMPLETE (2026-11-26) — 158/158, lint 0/47, APK builds |
+| 2 | Backup, restore, privacy | ✅ COMPLETE (2026-11-26) — 178/178, lint 0/47, APK builds |
+| 3 | Permissions, notifications, ingestion | ✅ COMPLETE (2026-11-26) — 213/213, lint 0/47, APK builds |
+| 4 | SMS parser accuracy | ✅ COMPLETE (2026-11-29) — 233/233, lint 0/47, APK builds |
+| 5 | Home, detail navigation, statistics | ✅ COMPLETE (2026-11-29) — 247/247, lint 0/47, APK builds |
+| 6 | Room schema export + upgrade verification + final docs | ✅ COMPLETE (2026-11-29) — 251/251, lint 0/47, APK builds |
+
+### Decisions (approved by user, 2026-11-26)
+- **D1 — Balance increase** → "correction entry": `usage_log` row with `amount_used = 0`,
+  `balance_after = new`, auto note `תיקון יתרה +₪X` (+ user note). No schema change. Excluded from
+  savings totals and Top merchants.
+- **D2 — State policy (strict):** active / expired / pending → edit, mark used, delete.
+  used / archived → read-only + delete. deleted → read-only + Restore only. Enforced in UI + repository.
+- **D3 — Git:** local commit per stage, no push/PR until asked.
+- **D4 — Communication:** talk to the user in Hebrew.
+- **D5 — Restore identity:** `sms_id` if present, else content fingerprint code + sender + `created_at`.
+  Existing records are skipped (never overwritten); their history from the file is not added.
+- **D6 — Export scope:** all coupons (incl. deleted + pending) + all usage logs; preferences excluded.
+- **D7 — System backup:** block everything — `allowBackup=false` + rules excluding all domains from cloud
+  backup and device transfer. Device migration only via the manual file.
+- **D8 — Export disclosure:** dialog explaining contents + checkbox "include original message text" (default on).
+- **D9 — Notification controls:** two switches — "new coupon" (SMS + WhatsApp) and "expiry reminders".
+- **D10 — Pending coupons:** notify "awaiting your approval"; no expiry reminders until approved.
+- **D11 — Duplicates:** same sender + code (case-insensitive) within ±24h = same message; atomic check+insert.
+  (Implementation choice, reported to user: deleted coupons also count, so a deleted coupon does not reappear.)
+- **D12 — WhatsApp:** support both WhatsApp and WhatsApp Business.
+- **D13 — Code casing (2026-11-29):** preserve original casing end to end; dedup stays case-insensitive;
+  already-uppercased stored codes stay as they are.
+- **D14 — Letters-only codes:** auto-import only after an explicit label (e.g. "קוד קופון:", "use code");
+  otherwise pending. URL schemes / ordinary words are never codes.
+- **D15 — Amounts:** value context wins; several different amounts without context → first one + pending;
+  currency taken from the same amount token.
+- **D16 — Lists:** every coupon by DB identity in all tabs (no hiding by code); swipe follows visible list.
+- **D17 — Statistics:** totals per currency, no conversion; counts follow the home-tab rules, pending excluded.
+- **D18 — Time-based status:** recompute on resume + one timer at the next boundary (no polling).
+
+### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
+- `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
+  reads current row, enforces `canEdit`, writes `setExpiry` (field-specific, nullable) + `updateBalance`
+  + history entry. Returns `EditOutcome` (UPDATED / NO_CHANGE / NOT_ALLOWED / NOT_FOUND).
+  Delta is computed from the DB row (rounded to agorot via `domain/model/Money`).
+- Removed snapshot-based `updateCoupon` and `updateBalance(…, amountUsed, …)` from the interface;
+  added field-specific `updateNotes`; `markAsUsed` / `deleteCoupon` / `restoreCoupon` are guarded and
+  return `EditOutcome`.
+- `domain/model/Coupon.kt`: `CouponState`, `canEdit/canMarkUsed/canDelete/canRestore`, `ExpiryEdit`,
+  `EditOutcome`; `formatAmount` keeps agorot.
+- `util/InputParsing.kt`: Empty / Valid / Invalid for money and dates; expiry edit → Remove / Unchanged / Set.
+  `DateUtils.parseDateToEndOfDayMillis` now requires a full `DD/MM/YYYY` match and year 2000–2099.
+- `DetailViewModel`: `isSaving` guard (no double save), `editError` keeps the dialog open with the entered
+  values, `editCompletedCount` closes it on success, `restoreCoupon()`.
+- `DetailScreen`: actions follow the state policy (read-only banner, Restore button, delete icon hidden when
+  deleted); dialog keeps fractional values, field errors for amount/date, `rememberSaveable` inputs;
+  history shows "תיקון יתרה" for `amount_used = 0`. `DateInputField` gained `errorText`.
+- `AddCouponViewModel/Screen`: field errors for invalid amount/date, values kept + error on failed save.
+- `UsageLogDao.getTopMerchants` ignores `amount_used = 0`.
+- Tests: new `CouponEditTransactionTest` (18), `CouponStatePolicyTest` (7), `InputParsingTest` (7);
+  `DetailViewModelTest` 3→9, `AddCouponViewModelTest` 5→9; `CouponRepositoryImplTest` moved to
+  `editDetails`. **Updated old-behavior test:** `CouponTest.formatAmount…` asserted ₪499.6 → "₪500";
+  now asserts "₪499.60" (the rounding was the reported defect).
+- Existing data: legacy ₪0 history rows now render as "תיקון יתרה". No historical data repair performed.
+
+### Stage 2 — Backup, restore, privacy ✅ (2026-11-26)
+- New `util/BackupCodec.kt` (pure encode/decode + full validation). Format **v3** with `scope` metadata;
+  v1/v2 still accepted (orphan logs skipped there; fatal in v3). Errors never quote file content.
+- `ImportManager(ctx, db, couponDao, usageLogDao)`: read ≤ 20MB on IO → decode/validate → one
+  `db.withTransaction` for coupons + logs. Identity per D5 (`CouponDao.findIdByFingerprint`).
+  `ImportResult` gained `logsImported`. Never throws on bad input.
+- `ExportManager(ctx, db, couponDao, usageLogDao, prefs)`: `buildSnapshot()` reads
+  `CouponDao.getAllForBackup()` + logs in one transaction; `exportToUri(uri, includeRawSms)` writes via
+  SAF (`"wt"`), cleans partial output, sets last-backup time only on success → `ExportResult`.
+- Settings: Drive frequency UI + `BackupFrequency`/`driveBackupEnabled` prefs removed; accurate manual
+  backup description; export disclosure dialog (D8) → `CreateDocument`; restore uses `OpenDocument`
+  (json / text / octet-stream). Busy guard against double taps.
+- Manifest: `allowBackup=false`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`;
+  `WRITE_EXTERNAL_STORAGE` removed.
+- Logging scrubbed (SmsParser, SmsReceiver, SmsReader, WhatsApp service, ImportFromSmsUseCase,
+  Import/Export): outcome codes + counts only; exceptions by class name.
+- Tests: `BackupRoundTripTest` 7→19, new `privacy/PrivacyTest` (6), `SettingsViewModelTest` 2→4.
+  **Updated old-behavior tests:** "v2 export declares version 2" → v3; "malformed json throws" → now
+  returns an error (importer must never throw on bad input).
+
+### Stage 3 — Permissions, notifications, ingestion ✅ (2026-11-26)
+- `util/NotificationHelper`: `NotificationStatus` + `status(channel)`; `NewCouponNotificationPolicy`;
+  `notifyNewCoupon(…, NewCouponNotice, …)`; lock-screen public versions without the code.
+- `AppPreferences.newCouponNotificationsEnabled` (new key); `notifications_enabled` keeps meaning "expiry".
+- `CouponDao.getCouponsExpiringBefore` excludes pending. `CouponDao.countIntakeDuplicates` (±24h, NOCASE,
+  incl. deleted) replaces `countByCodeAndSender`; `CouponRepositoryImpl.insertCoupon` runs check+insert in
+  one transaction; `isIntakeDuplicate` shared with `ImportManager`.
+- New `data/ingest/MessageIngestor` (+ `IngestOutcome`) used by `SmsReceiver` and
+  `WhatsAppAccessibilityService`. New `data/whatsapp/WhatsAppNotificationExtractor` (sync extraction).
+- `SmsReader.readAll` is `suspend` (IO, cancellable) → `SmsScanResult`; `ImportFromSmsUseCase` →
+  `ScanStatus` + duplicates count. `HomeViewModel`: no overlapping scans, `cancelImport()`,
+  permission-denied callbacks, status messages, pending list from Room only. `HomeScreen`: separate
+  READ/RECEIVE handling, tap-to-cancel.
+- Settings: two notification switches + `POST_NOTIFICATIONS` request + status notices; "הרשאות SMS" section;
+  WhatsApp accessibility-off warning; `SystemAccess` (injectable) + `refreshSystemStatus()` on ON_RESUME.
+  Rescan parsing on an injected `@DefaultDispatcher` (new `di/DispatchersModule`).
+- Tests: new `MessageIngestorTest` (7), `IntakeDedupTest` (8), `SmsReaderTest` (2),
+  `WhatsAppNotificationExtractorTest` (6), `NotificationStatusTest` (4); `ImportFromSmsUseCaseTest` 3→5,
+  `HomeViewModelTest` 4→8, `SettingsViewModelTest` 4→6, `PrivacyTest` updated.
+
+### Stage 4 — SMS parser accuracy ✅ (2026-11-29)
+- Regression suite `SmsParserRegressionTest` (20) written first — 15/20 failed on the old parser, confirming
+  the review findings; all green after the changes.
+- `SmsParser`: `CodePattern(explicitLabel, urlBased)` + candidate validation (`://` follows, `CODE_STOPWORDS`,
+  inside-URL from non-URL pattern) → `CodeCandidate(credible)`; new weak Hebrew pattern 7b
+  ("גיפט קארד ABC"); no uppercasing. Money: `MONEY_CURRENCY_BEFORE/AFTER`, `MONEY_CONTEXT_ONLY`,
+  `VALUE_CONTEXT_BEFORE`, `parseNumber` (thousands vs decimal), mentions deduped per number, ambiguity flag;
+  `extractCurrency` removed (currency from the chosen token). Dates: `DATE`/`DATE_END` whole tokens, ISO,
+  `EXPIRY_CONTEXT_PATTERNS` then `FULL_DATE_TOKEN` fallback skipping `ISSUE_CONTEXT_BEFORE`; `parseDate` via
+  `java.time.LocalDate` (strict), year-less → next occurrence. Review gate: weak code or ambiguous amount →
+  confidence capped at 0.59 (pending).
+- `AddCouponViewModel`: no uppercasing. Bug caught by the new tests and fixed: digits at the end of a code
+  followed by ₪ (`AMB12345 ₪100`) were read as the amount.
+- **Updated old-behavior tests:** `SmsParserTest` "coupon code is uppercase" → keeps casing;
+  `AddCouponViewModelTest` "code input is uppercased" → keeps casing.
+
+### Stage 5 — Home, detail navigation, statistics ✅ (2026-11-29)
+- New `domain/model/ExpiryRules` (isExpired / isExpiringSoon / isLiveForCounting / nextBoundary);
+  `Coupon.isExpired` delegates to it. New `util/AppClock` (+ `SystemAppClock`, bound in `di/DispatchersModule`'s
+  `ClockModule`).
+- `HomeViewModel(repo, importUseCase, prefs, clock)`: no `distinctBy(code)`; Deleted tab filtered + sorted;
+  `_now` + `scheduleNextBoundary` timer + `refreshTime()` (HomeScreen ON_RESUME).
+- Statistics: `UsageLogDao.getTotalUsedByCurrency` / `getMonthlyUsageByCurrency` (+ `CurrencyTotal`,
+  `MonthlyCurrencyUsage`); `StatisticsViewModel(couponDao, usageLogDao, clock)` computes counts with
+  `ExpiryRules`; screen shows `Money.formatTotals`, an "expired" card, per-currency monthly bars.
+  Removed `CouponDao.getTotalExpiredValue/getActiveCouponsCount/getUsedCouponsCount` and
+  `UsageLogDao.getMonthlyUsage` (`MonthlyUsage`).
+- `util/SafeUrl` (normalize + open with BROWSABLE, NEW_TASK outside an Activity, ActivityNotFound → false);
+  DetailScreen shows the link button only for valid URLs and toasts on failure; AddCoupon validates the URL.
+- Tests: new `StatisticsQueriesTest` (1), `SafeUrlTest` (6); `StatisticsViewModelTest` rewritten (4),
+  `HomeViewModelTest` 8→11, `AddCouponViewModelTest` 9→11. **Updated old-behavior test:**
+  "duplicate codes are deduplicated" → "coupons sharing a code stay individually visible".
+
+### Stage 6 — Upgrade verification + final docs ✅ (2026-11-29)
+- `app/build.gradle.kts`: `ksp { arg("room.schemaLocation", "$projectDir/schemas") }`; committed
+  `app/schemas/com.cupons.sms.data.db.AppDatabase/3.json` (identity hash 6b30c39c…).
+- New `RoomUpgradeTest` (4): real v1 and fresh-install v2 DB files (DDL = exported v3 minus later columns,
+  incl. `usage_log` + FK + indices + `room_master_table`) opened via `Room.databaseBuilder` + migrations;
+  Room's schema validation passes; coupons (casing, balance, raw body, currency, used/deleted flags) and
+  usage logs survive; DB writable afterwards; missing 2→3 migration throws; schema JSON hash == entities.
+- Clean verification: `clean testDebugUnitTest assembleDebug lint compileDebugAndroidTestKotlin` →
+  251/251, APK built, lint 0 errors / 47 warnings.
+- Final docs: README (features, permissions, privacy, 251 tests), TECH_SPEC 1.4 (DB schema policy, security,
+  phases), TESTING (+ RoomUpgradeTest, schema/parser rules), CHANGELOG `[1.4]`, CLAUDE.md, review status table.
+
+### Manual QA still required (cannot run in JVM suite)
+- Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
+  is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
+- Stage 2: export on **API 28** and **API 34+** (Downloads + a cloud provider like Drive app as SAF target),
+  cancel the picker, restore a v2 file from the old app version, restore the same file twice,
+  `adb shell bmgr backupnow com.cupons.sms` should report the app as not eligible / no data.
+- Stage 3: clean install on **API 33+** → enable each switch → grant / deny / "don't ask again" → revoke in
+  system settings and return (status must update). SMS: grant only READ, only RECEIVE, none; verify the
+  **actual distribution route** (sideload vs store — SMS and accessibility can be "restricted settings").
+  WhatsApp + WhatsApp Business on a real device: coupon message, a second message in the same chat
+  (notification update → no duplicate), accessibility disabled. Real-time SMS + immediate inbox scan →
+  one coupon. Lock screen shows no code.
+- Stage 4: scan a real inbox with Hebrew and English coupon SMS (BuyMe / GoGift / matana4u, ISO dates,
+  "₪1,250", multi-amount promos); confirm mixed-direction codes (e.g. `aBcD-12`) display and copy exactly in RTL.
+- Stage 5: two coupons with the same code from different senders are both visible/editable/restorable; swipe in
+  detail follows a searched/sorted tab; leave the app open across an expiry moment (tab changes without input);
+  statistics with ₪ and $ coupons; tap "open site" with an invalid stored URL / with no browser installed.
+
+### Exact next step
+**All six review stages are complete.** Nothing is left in a broken state. Remaining work (user's choice):
+1. Run the **Manual QA** checklist above on real devices (API 28, API 33+/34+, WhatsApp + Business).
+2. Decide on pushing branch `claude/cuponssms-code-review-10b684` and opening a PR to `main` (not done — the
+   user asked for local commits only). An untracked `AGENTS.md` in the worktree was not created by this effort
+   and is intentionally left uncommitted.
+3. Optional, not part of the review: CI workflow, release signing, the deferred items in TECH_SPEC §10.
+
+---
+
+## Previous effort — v1.3 hardening (2026-07-21, COMPLETE)
 
 A project-wide expert review + improvement + automated-testing effort is underway, following the approved plan at
 `C:\Users\Dorit\.claude\plans\project-wide-expert-review-improvement-drifting-stroustrup.md` (a copy of the audit + phases is summarized below).
@@ -118,12 +309,12 @@ All 7 fixes implemented; `assembleDebug` SUCCESS; `testDebugUnitTest` **32/32 pa
 ## Known issues / blockers
 - None blocking. Lint exits 1 (5 pre-existing errors) until Phase 2.
 
-## Exact next step
+## (v1.3) Next-step notes — superseded by the current effort above
 
 All planned phases are complete. If continuing, the remaining **optional** items (in priority order) are:
 1. Add `.github/workflows/android-ci.yml` running `testDebugUnitTest` + `lint` + `assembleDebug`.
 2. Add a release signing config (needs a keystore — user action).
-3. Optionally implement the automatic-backup Worker that consumes `backupFrequency`/`driveBackupEnabled`
+3. ~~Optionally implement the automatic-backup Worker~~ (superseded: the review requires removing the unsupported Drive control; network calls are forbidden) that consumes `backupFrequency`/`driveBackupEnabled`
    (currently inert prefs).
 4. Deferred cosmetic items in TECH_SPEC §10 (Color.kt names, i18n) — only if the team decides to.
 

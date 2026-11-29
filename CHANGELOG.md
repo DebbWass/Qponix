@@ -4,6 +4,104 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+## [1.4] — 2026-11-29 — Engineering review remediation
+
+All six stages of `docs/ENGINEERING_REVIEW.md` are implemented (251 JVM tests, lint 0 errors).
+Device-level checks that cannot run in the JVM suite are listed in `PROJECT_HANDOFF.md` → "Manual QA".
+
+### Added — Engineering review, stage 6: upgrade verification (2026-11-29)
+- Room schema export configured (`app/schemas/com.cupons.sms.data.db.AppDatabase/3.json`, committed).
+- `RoomUpgradeTest`: real version 1 and version 2 database files (coupons + usage logs) are opened through Room
+  with the migrations and schema validation; data survives; a missing migration path fails loudly; the committed
+  schema must match the entities.
+- Final documentation pass (README, TECH_SPEC 1.4, TESTING, CLAUDE.md, review status).
+
+### Fixed — Engineering review, stage 5: home, detail navigation & statistics (2026-11-29)
+- **Lists show every record by database identity** — coupons that share a code (e.g. two merchants) are no longer
+  hidden, in any tab including Deleted; the detail swipe follows the visible tab, search and sort.
+- **Tabs follow the clock** — shared `ExpiryRules`; tabs are recomputed on resume and by a single timer at the next
+  "expiring soon" / expiry boundary, so a coupon changes tab while the screen is open.
+- **Statistics per currency** ("₪350 · $40", no conversion); active and expired counts use the home-tab rules
+  (pending excluded, expired no longer counted as active); expired-value lost per currency. Removed the old
+  currency-mixing queries.
+- **Safe links** — only http/https URLs are shown and opened; manual entry validates the address (adds https://
+  when missing); a missing browser shows a message instead of crashing.
+- 14 new/updated tests (total 247). Updated old-behavior test: "duplicate codes are deduplicated" → coupons sharing a
+  code stay visible.
+
+### Fixed — Engineering review, stage 4: SMS parser accuracy (2026-11-29)
+- **Credible code evidence:** URL schemes (`https`) and ordinary words (`worth`, `value`…) are never codes;
+  codes inside a URL come only from validated provider/parameter patterns, so
+  `coupon: https://buyme.co.il/link/MyCode9` → `MyCode9`. Letters-only codes auto-import only after an
+  explicit label; otherwise the coupon is pending. An amount or a link can no longer lift a weak code over the
+  auto-import threshold.
+- **Original code casing preserved** end to end (parser and manual entry); duplicate matching stays case-insensitive.
+- **Dates:** whole tokens only; ISO `YYYY-MM-DD`; issue/purchase dates are not taken as expiry; strict calendar
+  validation (31/04, 29/02 on non-leap years are rejected instead of shifted); 2-digit years; year-less dates use the
+  next occurrence. The settings rescan uses the same parser.
+- **Amounts:** amount and currency parsed together from one token; thousands and decimal separators (`₪1,250`,
+  `12,50`, `$1,250.50`); digits glued to a code are not amounts; value context (בשווי / worth / יתרה) picks the
+  amount, and several different amounts without context send the coupon to pending.
+- 20 new regression tests written before the pattern changes (total 233). Updated old-behavior tests: parser and
+  manual entry no longer uppercase codes.
+
+### Fixed — Engineering review, stage 3: permissions, notifications & message intake (2026-11-26)
+- **Notifications work on fresh Android 13+ installs** — enabling a notification switch requests
+  `POST_NOTIFICATIONS`; settings show the effective state (permission / app / channel blocked) and refresh on resume.
+- **Two notification switches:** "new coupon" (SMS + WhatsApp) and "expiry reminders". Pending coupons notify
+  as "awaiting your approval" and get no expiry reminders. Lock-screen notifications hide the code.
+- **WhatsApp:** notification values are extracted inside `onAccessibilityEvent` (the event is not valid after
+  it returns); empty notifications ignored; WhatsApp Business gets its own readable sender. Settings warn when
+  the accessibility service is off.
+- **Shared real-time intake** (`MessageIngestor`) for SMS and WhatsApp.
+- **Atomic, windowed duplicate detection:** same sender + code (case-insensitive) within ±24h, including deleted
+  coupons, checked and inserted in one transaction. Codes re-sent later are kept as new coupons.
+- **SMS permissions tracked separately** (inbox scan vs real-time); settings show both. Scans distinguish
+  "nothing found" from "failed" / "partial" / "no permission".
+- **Scans run off the main thread**, cannot overlap, and can be cancelled (tap the scan button again). The scan
+  result no longer overwrites the Room-backed pending list (review §5 item, fixed here). Settings rescan parses
+  off the main thread.
+- 35 new/updated tests (total 213).
+
+### Fixed — Engineering review, stage 2: backup, restore & privacy (2026-11-26)
+- **Atomic, repeatable restore.** The whole backup is validated (structure, types, relationships) before
+  anything is written, then coupons and usage logs are restored in one transaction. A malformed last record
+  or a mid-restore failure leaves the database unchanged, and a retry restores everything.
+- **Stable record identity:** `sms_id` when present, otherwise code + sender + `created_at`. Existing records
+  are skipped, never overwritten. Restoring the same file twice no longer duplicates manual coupons or usage.
+- **Backup format v3:** consistent snapshot (coupons + logs in one transaction) including deleted and pending
+  coupons; `scope` metadata; v1/v2 still import (their orphan logs are skipped).
+- **Export through the system document picker** (SAF) — no direct Downloads writes, `WRITE_EXTERNAL_STORAGE`
+  removed. Cancellation and write failures are reported, partial files cleaned up where possible, and the
+  "last backup" time only updates after a complete write. All backup I/O runs off the main thread.
+- **Export disclosure dialog** lists what the file contains and lets the user leave out the original message text.
+- **Removed the unsupported "automatic Google Drive backup" control**; settings now describe the manual
+  file export/restore accurately.
+- **System backup and device transfer disabled** (`allowBackup=false` + full-backup and data-extraction rules
+  excluding every domain).
+- **No sensitive data in logs** — message text, senders, keywords and redemption codes removed from all
+  ingestion and backup logs (debug builds too).
+- 20 new/updated tests (total 178).
+
+### Fixed — Engineering review, stage 1: balance, usage history & editing (2026-11-26)
+- **Balance + expiry edit is atomic.** The detail dialog previously wrote the balance (with a usage entry)
+  and then re-wrote the whole coupon row from a stale snapshot, restoring the old balance. A new
+  `CouponRepository.editDetails` reads the current row and writes expiry, balance and the history entry in a
+  single Room transaction; a failure rolls back everything.
+- **Usage delta from the database**, not the UI snapshot — rapid double-confirm or overlapping edits no longer
+  invent usage. Unchanged saves add no entry; increases add a "balance correction" entry (`amount_used = 0`,
+  excluded from savings and top-merchant statistics).
+- **Fractional money preserved** — the edit dialog no longer truncates ₪99.95 to 99; display shows agorot.
+- **State policy** — used/archived coupons are read-only (delete only); deleted coupons only allow restore
+  (new Restore button on the detail screen). Enforced in the UI and at the repository write boundary;
+  repeated "mark as used" no longer changes balance or history.
+- **Field validation** — clearing the expiry removes it; an invalid date or amount shows a field error instead
+  of silently keeping the old date / dropping the value (detail dialog and manual add). Entered values are
+  kept if saving fails; the dialog closes only after a successful save.
+- Removed the full-row `updateCoupon` / snapshot-based `updateBalance` from the repository interface;
+  notes now use a field-specific `updateNotes`.
+- 42 new/updated JVM tests (total 158).
+
 ### Added
 - **GoGift gift-card support** — the parser now recognizes `gogift.co.il` links: `gogift` added as a
   keyword, a URL code-extraction pattern for `giftcard.gogift.co.il/.../CODE` (the code must contain a

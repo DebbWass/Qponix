@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.util.DateUtils
+import com.cupons.sms.util.InputParsing
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -36,26 +38,44 @@ class AddCouponViewModel @Inject constructor(
 
     // ─── Validation & Status ───
     var couponCodeError by mutableStateOf<String?>(null) ; private set
+    var amountError     by mutableStateOf<String?>(null) ; private set
+    var expiryError     by mutableStateOf<String?>(null) ; private set
+    var websiteUrlError by mutableStateOf<String?>(null) ; private set
+    var saveError       by mutableStateOf<String?>(null) ; private set
     var isSaving        by mutableStateOf(false)          ; private set
     var isSaved         by mutableStateOf(false)          ; private set
 
     // ─── Field Setters ───
-    fun onCouponCodeChange(v: String)   { couponCode    = v.uppercase().filter { it.isLetterOrDigit() || it == '-' }; couponCodeError = null }
+    // אותיות מקוריות נשמרות (D13) — יש מנפיקים שמבחינים בין גדולות לקטנות
+    fun onCouponCodeChange(v: String)   { couponCode    = v.filter { it.isLetterOrDigit() || it == '-' }; couponCodeError = null }
     fun onMerchantNameChange(v: String) { merchantName  = v }
-    fun onAmountChange(v: String)       { amount        = v.filter { it.isDigit() || it == '.' } }
-    fun onExpiryDateChange(v: String)   { expiryDate    = DateUtils.formatDateInput(v) }
-    fun onWebsiteUrlChange(v: String)   { websiteUrl    = v }
+    fun onAmountChange(v: String)       { amount        = InputParsing.filterMoneyTyping(v); amountError = null }
+    fun onExpiryDateChange(v: String)   { expiryDate    = DateUtils.formatDateInput(v); expiryError = null }
+    fun onWebsiteUrlChange(v: String)   { websiteUrl    = v; websiteUrlError = null }
     fun onNotesChange(v: String)        { notes         = v }
 
     // ─── Save ───
     fun save() {
-        if (couponCode.isBlank()) {
-            couponCodeError = "קוד הקופון הוא שדה חובה"
-            return
-        }
+        if (isSaving) return
+        saveError = null
 
-        val amountDouble = amount.toDoubleOrNull()
-        val expiry       = DateUtils.parseDateToEndOfDayMillis(expiryDate)
+        // אימות לפי שדה — קלט אופציונלי לא-ריק ולא תקין הוא שגיאה (לא נבלע בשקט)
+        if (couponCode.isBlank()) couponCodeError = "קוד הקופון הוא שדה חובה"
+        val amountDouble: Double? = when (val a = InputParsing.parseMoney(amount)) {
+            InputParsing.MoneyInput.Empty    -> null
+            is InputParsing.MoneyInput.Valid -> a.value
+            InputParsing.MoneyInput.Invalid  -> { amountError = "סכום לא תקין (לדוגמה 99.95)"; null }
+        }
+        val expiry: Long? = when (val d = InputParsing.parseOptionalDate(expiryDate)) {
+            InputParsing.OptionalDateInput.Empty    -> null
+            is InputParsing.OptionalDateInput.Valid -> d.millis
+            InputParsing.OptionalDateInput.Invalid  -> { expiryError = "תאריך לא תקין (DD/MM/YYYY)"; null }
+        }
+        // כתובת אופציונלית: ריקה מותרת; אחרת רק http/https (בלי scheme → https://)
+        val normalizedUrl: String? = if (websiteUrl.isBlank()) null else
+            com.cupons.sms.util.SafeUrl.normalize(websiteUrl)
+                ?: run { websiteUrlError = "כתובת לא תקינה (לדוגמה shop.co.il)"; null }
+        if (couponCodeError != null || amountError != null || expiryError != null || websiteUrlError != null) return
 
         val coupon = Coupon(
             id               = 0,
@@ -67,7 +87,7 @@ class AddCouponViewModel @Inject constructor(
             remainingBalance = amountDouble,
             currency         = "₪",
             merchantName     = merchantName.trim().ifBlank { null },
-            websiteUrl       = websiteUrl.trim().ifBlank { null },
+            websiteUrl       = normalizedUrl,
             receivedAt       = System.currentTimeMillis(),
             expiresAt        = expiry,
             isUsed           = false,
@@ -76,11 +96,23 @@ class AddCouponViewModel @Inject constructor(
             notes            = notes.trim().ifBlank { null }
         )
 
+        isSaving = true
         viewModelScope.launch {
-            isSaving = true
-            repository.insertCoupon(coupon)
-            isSaving = false
-            isSaved  = true
+            try {
+                val id = repository.insertCoupon(coupon)
+                if (id > 0) {
+                    isSaved = true
+                } else {
+                    saveError = "השמירה נכשלה — נסה שוב"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // הערכים שהוזנו נשארים בטופס
+                saveError = "השמירה נכשלה — נסה שוב"
+            } finally {
+                isSaving = false
+            }
         }
     }
 

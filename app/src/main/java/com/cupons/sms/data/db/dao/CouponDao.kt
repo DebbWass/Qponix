@@ -92,17 +92,20 @@ interface CouponDao {
     suspend fun getAllSmsIds(): List<String>
 
     /**
-     * ספירת קופונים קיימים (לא-מחוקים) עם אותו קוד ואותו שולח —
-     * הגנה מפני כפילויות תוכן: אותה הודעה יכולה להגיע גם דרך
-     * SmsReceiver (sms_id סינתטי) וגם דרך סריקת ה-Inbox (sms_id של ה-Provider).
+     * זיהוי "אותה הודעה" בין מסלולי קליטה (סקירה הנדסית, שלב 3 — מדיניות מאושרת):
+     * אותו שולח + אותו קוד (ללא הבחנה באותיות גדולות/קטנות) + זמן קבלה בטווח [from, to]
+     * (חלון ±24 שעות). אותה הודעה מקבלת sms_id שונה בזמן-אמת (סינתטי) ובסריקת ה-Inbox
+     * (מזהה ה-Provider), ו-WhatsApp מעדכן את אותה התראה שוב ושוב.
+     * קוד זהה שנשלח שוב מחוץ לחלון — קופון נפרד.
+     * כולל קופונים שנמחקו: קופון שהמשתמש מחק/דחה לא "יחזור" בסריקה הבאה.
      */
     @Query("""
         SELECT COUNT(*) FROM coupons
-        WHERE coupon_code = :code
+        WHERE coupon_code = :code COLLATE NOCASE
           AND sender = :sender
-          AND is_deleted = 0
+          AND received_at BETWEEN :from AND :to
     """)
-    suspend fun countByCodeAndSender(code: String, sender: String): Int
+    suspend fun countIntakeDuplicates(code: String, sender: String, from: Long, to: Long): Int
 
     // ─── Write ───
 
@@ -196,14 +199,35 @@ interface CouponDao {
           AND is_used = 0
           AND is_archived = 0
           AND is_deleted = 0
+          AND is_pending = 0
     """)
     suspend fun getCouponsExpiringBefore(now: Long, deadline: Long): List<CouponEntity>
 
     /**
-     * מחזיר את כל הקופונים הפעילים (לגיבוי).
+     * מחזיר את כל הקופונים הפעילים (לא-מחוקים).
      */
     @Query("SELECT * FROM coupons WHERE is_deleted = 0 ORDER BY received_at DESC")
     suspend fun getAllActive(): List<CouponEntity>
+
+    /**
+     * כל הקופונים — כולל מחוקים וממתינים — לגיבוי מלא (backup v3).
+     * נקרא יחד עם [UsageLogDao.getAll] בתוך טרנזקציה אחת ל-snapshot עקבי.
+     */
+    @Query("SELECT * FROM coupons ORDER BY id ASC")
+    suspend fun getAllForBackup(): List<CouponEntity>
+
+    /**
+     * זהות רשומה לשחזור גיבוי כשאין sms_id (קופון ידני):
+     * קוד + שולח + זמן יצירה (created_at נשמר בגיבוי מאז v1 ומשוחזר כמו שהוא).
+     */
+    @Query("""
+        SELECT id FROM coupons
+        WHERE coupon_code = :code
+          AND sender = :sender
+          AND created_at = :createdAt
+        LIMIT 1
+    """)
+    suspend fun findIdByFingerprint(code: String, sender: String, createdAt: Long): Long?
 
     /**
      * קופונים ללא תאריך תפוגה שיש להם גוף SMS — לסריקה מחדש.
@@ -226,22 +250,26 @@ interface CouponDao {
         updatedAt : Long = System.currentTimeMillis()
     )
 
-    /** סה"כ ערך קופונים שפגו תוקפם לפני מימוש (ערך שנאבד) */
-    @Query("""
-        SELECT COALESCE(SUM(remaining_balance), 0)
-        FROM coupons
-        WHERE expires_at IS NOT NULL
-          AND expires_at < :now
-          AND is_used = 0
-          AND is_deleted = 0
-    """)
-    suspend fun getTotalExpiredValue(now: Long = System.currentTimeMillis()): Double
+    /**
+     * קביעת / הסרת תאריך תפוגה (null = הסרה) — שאילתה ממוקדת לעריכה במסך הפרטים,
+     * כדי לא לדרוס שדות אחרים (יתרה) מ-snapshot ישן.
+     */
+    @Query("UPDATE coupons SET expires_at = :expiresAt, updated_at = :updatedAt WHERE id = :couponId")
+    suspend fun setExpiry(
+        couponId  : Long,
+        expiresAt : Long?,
+        updatedAt : Long = System.currentTimeMillis()
+    )
 
-    /** מספר קופונים פעילים */
-    @Query("SELECT COUNT(*) FROM coupons WHERE is_used = 0 AND is_archived = 0 AND is_deleted = 0 AND is_pending = 0")
-    suspend fun getActiveCouponsCount(): Int
+    /** עדכון הערות בלבד — field-specific, לא דורס יתרה/תוקף. */
+    @Query("UPDATE coupons SET notes = :notes, updated_at = :updatedAt WHERE id = :couponId")
+    suspend fun updateNotes(
+        couponId  : Long,
+        notes     : String?,
+        updatedAt : Long = System.currentTimeMillis()
+    )
 
-    /** מספר קופונים שמומשו */
-    @Query("SELECT COUNT(*) FROM coupons WHERE (is_used = 1 OR is_archived = 1) AND is_deleted = 0")
-    suspend fun getUsedCouponsCount(): Int
+    // (getTotalExpiredValue / getActiveCouponsCount / getUsedCouponsCount הוסרו בשלב 5:
+    //  הם חיברו מטבעות שונים וספרו פגי-תוקף כפעילים. הסטטיסטיקה מחושבת כעת ב-StatisticsViewModel
+    //  לפי ExpiryRules — אותם כללים כמו טאבי מסך הבית.)
 }

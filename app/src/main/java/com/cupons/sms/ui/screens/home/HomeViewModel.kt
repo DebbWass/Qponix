@@ -4,12 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.ExpiryRules
+import com.cupons.sms.util.AppClock
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
+import com.cupons.sms.domain.usecase.ImportResult
+import com.cupons.sms.domain.usecase.ScanStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
@@ -26,7 +32,8 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val repository: CouponRepository,
     private val importFromSmsUseCase: ImportFromSmsUseCase,
-    private val prefs: AppPreferences
+    private val prefs: AppPreferences,
+    private val clock: AppClock
 ) : ViewModel() {
 
     // ─── UI State ───
@@ -40,6 +47,13 @@ class HomeViewModel @Inject constructor(
     private val _sortOrder = MutableStateFlow(SortOrder.DATE_DESC)
 
     private val _notifDays = MutableStateFlow(3)
+
+    /**
+     * "עכשיו" לחישוב הטאבים. מתעדכן ב-[refreshTime] (חזרה לאפליקציה) ובטיימר שמתעורר
+     * בדיוק במעבר הבא (כניסה ל"פג בקרוב" / תפוגה) — כך קופון עובר טאב גם בלי פעולה.
+     */
+    private val _now = MutableStateFlow(clock.now())
+    private var boundaryJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -61,16 +75,15 @@ class HomeViewModel @Inject constructor(
             repository.getNonArchivedCoupons(),
             _searchQuery,
             _sortOrder,
-            _notifDays
-        ) { coupons: List<Coupon>, query: String, sort: SortOrder, days: Int ->
-            val filtered     = filterCoupons(coupons, query)
-            val sorted       = sortCoupons(filtered, sort)
-            val now          = System.currentTimeMillis()
-            val soonDeadline = now + TimeUnit.DAYS.toMillis(days.toLong())
+            _notifDays,
+            _now
+        ) { coupons: List<Coupon>, query: String, sort: SortOrder, days: Int, now: Long ->
+            val sorted = sortCoupons(filterCoupons(coupons, query), sort)
+            scheduleNextBoundary(coupons, now, days)
             Triple(
-                sorted.filter { it.expiresAt == null || it.expiresAt > now },
-                sorted.filter { it.expiresAt != null && it.expiresAt <= now },
-                sorted.filter { it.expiresAt != null && it.expiresAt > now && it.expiresAt <= soonDeadline }
+                sorted.filter { !ExpiryRules.isExpired(it.expiresAt, now) },
+                sorted.filter { ExpiryRules.isExpired(it.expiresAt, now) },
+                sorted.filter { ExpiryRules.isExpiringSoon(it.expiresAt, now, days) }
             )
         }
             .onEach { (active, expired, expiringSoon) ->
@@ -84,6 +97,22 @@ class HomeViewModel @Inject constructor(
                 }
             }
             .launchIn(viewModelScope)
+    }
+
+    /** טיימר יחיד למעבר הבא — מבוטל ומתוזמן מחדש בכל חישוב (ללא polling) */
+    private fun scheduleNextBoundary(coupons: List<Coupon>, now: Long, days: Int) {
+        boundaryJob?.cancel()
+        val next = ExpiryRules.nextBoundary(coupons, now, days) ?: return
+        boundaryJob = viewModelScope.launch {
+            delay((next - now).coerceAtLeast(1L))
+            // לפחות רגע המעבר — מבטיח התקדמות גם אם השעון "מפגר" אחרי ה-delay
+            _now.value = maxOf(clock.now(), next)
+        }
+    }
+
+    /** חישוב מחדש של הטאבים לפי הזמן הנוכחי — נקרא בחזרה למסך (ON_RESUME) */
+    fun refreshTime() {
+        _now.value = clock.now()
     }
 
     /**
@@ -107,12 +136,15 @@ class HomeViewModel @Inject constructor(
      * מאזין לקופונים שנמחקו (מחיקה רכה).
      */
     private fun observeDeleted() {
-        repository.getDeletedCoupons()
-            .onEach { deleted ->
-                // דדופ עקבי לפי קוד — כמו בשאר הטאבים
-                val deduped = deleted.distinctBy { it.couponCode.uppercase().trim() }
-                _uiState.update { it.copy(deletedCoupons = deduped) }
-            }
+        combine(
+            repository.getDeletedCoupons(),
+            _searchQuery,
+            _sortOrder
+        ) { deleted, query, sort ->
+            // כל רשומה לפי זהות ה-DB — אין הסתרה לפי קוד (שלב 5)
+            sortCoupons(filterCoupons(deleted, query), sort)
+        }
+            .onEach { deleted -> _uiState.update { it.copy(deletedCoupons = deleted) } }
             .launchIn(viewModelScope)
     }
 
@@ -129,16 +161,17 @@ class HomeViewModel @Inject constructor(
 
     // ─── Helpers ───
 
-    private fun filterCoupons(coupons: List<Coupon>, query: String): List<Coupon> {
-        val filtered = if (query.isBlank()) coupons else coupons.filter { coupon ->
+    /**
+     * סינון לפי חיפוש בלבד. כל קופון מוצג לפי זהות ה-DB — שני עסקים עם אותו קוד
+     * נשארים גלויים, ניתנים לעריכה ולשחזור. כפילויות אמיתיות נחסמות בקליטה (שלב 3).
+     */
+    private fun filterCoupons(coupons: List<Coupon>, query: String): List<Coupon> =
+        if (query.isBlank()) coupons else coupons.filter { coupon ->
             coupon.couponCode.contains(query, ignoreCase = true) ||
             coupon.sender.contains(query, ignoreCase = true) ||
             coupon.merchantName?.contains(query, ignoreCase = true) == true ||
             coupon.rawSmsBody?.contains(query, ignoreCase = true) == true
         }
-        // מניעת כפילויות: שמור רק קופון אחד לכל קוד (העדכני ביותר — ראשון ברשימה)
-        return filtered.distinctBy { it.couponCode.uppercase().trim() }
-    }
 
     private fun sortCoupons(coupons: List<Coupon>, sort: SortOrder): List<Coupon> =
         when (sort) {
@@ -212,31 +245,65 @@ class HomeViewModel @Inject constructor(
 
     // ─── SMS Import ───
 
+    private var importJob: Job? = null
+
+    /**
+     * סריקת Inbox. לחיצה חוזרת בזמן סריקה לא מתחילה סריקה נוספת (ראה [cancelImport]).
+     * רשימת הממתינים מגיעה רק מ-Room ([observePending]) — תוצאת הסריקה משמשת להודעה בלבד.
+     */
     fun importFromSms() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isImporting = true, importMessage = null) }
+        if (importJob?.isActive == true) return
+        _uiState.update { it.copy(isImporting = true, importMessage = null) }
+        importJob = viewModelScope.launch {
             try {
                 val result = importFromSmsUseCase()
-                val message = when {
-                    result.imported > 0 ->
-                        "נמצאו ${result.imported} קופונים חדשים ✓"
-                    result.pendingConfirmation.isNotEmpty() ->
-                        "נמצאו ${result.pendingConfirmation.size} פריטים שממתינים לאישורך"
-                    else ->
-                        "אין הודעות SMS חדשות עם קופונים"
-                }
                 _uiState.update {
-                    it.copy(
-                        isImporting    = false,
-                        importMessage  = message,
-                        pendingCoupons = result.pendingConfirmation
-                    )
+                    it.copy(isImporting = false, importMessage = scanMessage(result))
                 }
+            } catch (e: CancellationException) {
+                _uiState.update {
+                    it.copy(isImporting = false, importMessage = "הסריקה בוטלה — קופונים שכבר נשמרו נשארו")
+                }
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isImporting = false, importMessage = "שגיאה בייבוא: ${e.message}")
+                    it.copy(isImporting = false, importMessage = "הסריקה נכשלה — לא ניתן לקרוא את ההודעות")
                 }
             }
+        }
+    }
+
+    /** ביטול סריקה פעילה */
+    fun cancelImport() {
+        importJob?.cancel()
+    }
+
+    /** הרשאת READ_SMS נדחתה בבקשה */
+    fun onSmsPermissionDenied() {
+        _uiState.update { it.copy(importMessage = "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה") }
+    }
+
+    /** READ_SMS ניתנה אך RECEIVE_SMS לא — הסריקה עובדת, הקליטה בזמן-אמת כבויה */
+    fun onRealtimeSmsPermissionDenied() {
+        _uiState.update {
+            it.copy(importMessage = "קליטת SMS בזמן אמת כבויה (אין הרשאה) — ניתן להפעיל בהגדרות")
+        }
+    }
+
+    private fun scanMessage(result: ImportResult): String {
+        val found = when {
+            result.imported > 0 && result.pendingConfirmation.isNotEmpty() ->
+                "נמצאו ${result.imported} קופונים חדשים ו-${result.pendingConfirmation.size} ממתינים לאישורך"
+            result.imported > 0 -> "נמצאו ${result.imported} קופונים חדשים ✓"
+            result.pendingConfirmation.isNotEmpty() ->
+                "נמצאו ${result.pendingConfirmation.size} פריטים שממתינים לאישורך"
+            else -> null
+        }
+        return when (result.status) {
+            ScanStatus.PERMISSION_DENIED -> "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה"
+            ScanStatus.FAILED -> "הסריקה נכשלה — לא ניתן לקרוא את ההודעות"
+            ScanStatus.PARTIAL -> (found ?: "לא נמצאו קופונים חדשים") + " (חלק מההודעות לא נקראו)"
+            ScanStatus.COMPLETE -> found ?: "אין הודעות SMS חדשות עם קופונים"
         }
     }
 

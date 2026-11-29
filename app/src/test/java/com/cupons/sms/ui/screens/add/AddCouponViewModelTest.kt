@@ -79,9 +79,89 @@ class AddCouponViewModelTest {
     }
 
     @Test
-    fun `code input is uppercased and filtered`() = runTest {
+    fun `code input keeps original casing and is filtered`() = runTest {
+        // עודכן (סקירה שלב 4, D13): בעבר הקוד הומר לאותיות גדולות
         val vm = AddCouponViewModel(repo)
         vm.onCouponCodeChange("ab-12!x")
-        assertEquals("AB-12X", vm.couponCode)
+        assertEquals("ab-12x", vm.couponCode)
+    }
+
+    // ─── stage 1: field validation + failure preserves input ───
+
+    @Test
+    fun `invalid nonempty amount shows field error and does not save`() = runTest {
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onAmountChange("12.345")
+        vm.save()
+        advanceUntilIdle()
+        assertNotNull(vm.amountError)
+        coVerify(exactly = 0) { repo.insertCoupon(any()) }
+    }
+
+    @Test
+    fun `invalid nonempty expiry shows field error instead of being discarded`() = runTest {
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onExpiryDateChange("31042026") // 31/04 — לא קיים
+        vm.save()
+        advanceUntilIdle()
+        assertNotNull(vm.expiryError)
+        coVerify(exactly = 0) { repo.insertCoupon(any()) }
+    }
+
+    @Test
+    fun `fractional amount is preserved`() = runTest {
+        val captured = slot<Coupon>()
+        coEvery { repo.insertCoupon(capture(captured)) } returns 1L
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onAmountChange("99.95")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(99.95, captured.captured.originalAmount!!, 0.0)
+        assertEquals(99.95, captured.captured.remainingBalance!!, 0.0)
+    }
+
+    @Test
+    fun `failed save keeps entered values and shows error`() = runTest {
+        coEvery { repo.insertCoupon(any()) } throws IllegalStateException("db")
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onAmountChange("50")
+        vm.onNotesChange("note")
+        vm.save()
+        advanceUntilIdle()
+        assertFalse(vm.isSaved)
+        assertFalse(vm.isSaving)
+        assertNotNull(vm.saveError)
+        assertEquals("CODE1", vm.couponCode)
+        assertEquals("50", vm.amount)
+        assertEquals("note", vm.notes)
+    }
+
+    // ─── stage 5: website url ───
+
+    @Test
+    fun `invalid website url shows field error`() = runTest {
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onWebsiteUrlChange("not a url")
+        vm.save()
+        advanceUntilIdle()
+        assertNotNull(vm.websiteUrlError)
+        coVerify(exactly = 0) { repo.insertCoupon(any()) }
+    }
+
+    @Test
+    fun `website url without scheme is saved as https`() = runTest {
+        val captured = slot<Coupon>()
+        coEvery { repo.insertCoupon(capture(captured)) } returns 1L
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onWebsiteUrlChange("shop.co.il/redeem")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("https://shop.co.il/redeem", captured.captured.websiteUrl)
     }
 }

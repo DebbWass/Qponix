@@ -1,6 +1,8 @@
 package com.cupons.sms.domain.repository
 
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.EditOutcome
+import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.UsageLog
 import kotlinx.coroutines.flow.Flow
 
@@ -43,23 +45,37 @@ interface CouponRepository {
     /** שמירת קופון חדש. מחזיר את ה-ID שנוצר. */
     suspend fun insertCoupon(coupon: Coupon): Long
 
-    /** עדכון קופון קיים */
-    suspend fun updateCoupon(coupon: Coupon)
+    /**
+     * עריכת יתרה ו/או תאריך תפוגה בטרנזקציה אחת (Room):
+     * קורא את השורה העדכנית מה-DB, מחשב את ההפרש מולה (לא מול snapshot של ה-UI),
+     * כותב יתרה + תוקף + רשומת היסטוריה — או ששום דבר לא נכתב.
+     *
+     * @param newBalance יתרה חדשה, או null = "לא שונתה"
+     * @param expiry     שינוי התוקף המבוקש
+     * @param note       הערת משתמש לרשומת ההיסטוריה (אופציונלי)
+     * @return NOT_FOUND / NOT_ALLOWED (לפי [com.cupons.sms.domain.model.CouponState]) / NO_CHANGE / UPDATED
+     */
+    suspend fun editDetails(
+        couponId: Long,
+        newBalance: Double?,
+        expiry: ExpiryEdit,
+        note: String? = null
+    ): EditOutcome
 
-    /** עדכון יתרה בלבד — שמור גם רשומת UsageLog */
-    suspend fun updateBalance(couponId: Long, newBalance: Double, amountUsed: Double, note: String? = null)
+    /** עדכון הערות בלבד (field-specific) — רק לקופון "חי" */
+    suspend fun updateNotes(couponId: Long, notes: String?): EditOutcome
 
-    /** סימון קופון כממומש והעברתו לארכיון */
-    suspend fun markAsUsed(couponId: Long)
+    /** סימון קופון כממומש והעברתו לארכיון — רק לקופון "חי" (לא ממומש, לא נמחק) */
+    suspend fun markAsUsed(couponId: Long): EditOutcome
 
     /** מחיקה רכה — מסמן is_deleted=1, הקופון יועבר לטאב "נמחקו" */
-    suspend fun deleteCoupon(couponId: Long)
+    suspend fun deleteCoupon(couponId: Long): EditOutcome
 
     /** מחיקה רכה של רשימת קופונים בפעולה אטומית אחת */
     suspend fun deleteMultipleCoupons(ids: List<Long>)
 
-    /** שחזור קופון שנמחק — מבטל is_deleted */
-    suspend fun restoreCoupon(couponId: Long)
+    /** שחזור קופון שנמחק — מבטל is_deleted (רק לקופון שנמחק) */
+    suspend fun restoreCoupon(couponId: Long): EditOutcome
 
     /** אישור קופון ממתין — מסמן is_pending=0 */
     suspend fun approvePendingCoupon(couponId: Long)

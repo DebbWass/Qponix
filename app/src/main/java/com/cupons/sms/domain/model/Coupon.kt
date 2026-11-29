@@ -71,11 +71,77 @@ data class Coupon(
     val hasAmount: Boolean
         get() = originalAmount != null || remainingBalance != null
 
-    /** האם הקופון פג תוקף */
+    /** האם הקופון פג תוקף (כלל משותף — [ExpiryRules]) */
     val isExpired: Boolean
-        get() = expiresAt != null && expiresAt < System.currentTimeMillis()
+        get() = ExpiryRules.isExpired(expiresAt, System.currentTimeMillis())
 
-    /** פורמט תצוגה של הסכום */
+    /** פורמט תצוגה של הסכום — שומר אגורות (₪99.95), שלם ללא נקודה (₪100) */
     fun formatAmount(amount: Double?): String =
-        if (amount == null) "" else "$currency${"%.0f".format(amount)}"
+        if (amount == null) "" else "$currency${Money.format(amount)}"
+
+    /**
+     * מצב הקופון לצורך מדיניות פעולות. סדר העדיפות: נמחק > ממומש/ארכיון > ממתין > פג תוקף > בתוקף.
+     */
+    val state: CouponState
+        get() = when {
+            isDeleted               -> CouponState.DELETED
+            isUsed || isArchived    -> CouponState.USED
+            isPending               -> CouponState.PENDING
+            isExpired               -> CouponState.EXPIRED
+            else                    -> CouponState.ACTIVE
+        }
+
+    /** עריכת יתרה/תוקף/הערות — רק לקופון "חי" (בתוקף, פג תוקף או ממתין). */
+    val canEdit: Boolean
+        get() = state in LIVE_STATES
+
+    /** סימון כממומש — רק לקופון "חי"; קופון ממומש לא ימומש שוב. */
+    val canMarkUsed: Boolean
+        get() = state in LIVE_STATES
+
+    /** מחיקה רכה — כל קופון שעוד לא נמחק. */
+    val canDelete: Boolean
+        get() = state != CouponState.DELETED
+
+    /** שחזור — רק לקופון שנמחק. */
+    val canRestore: Boolean
+        get() = state == CouponState.DELETED
+
+    private companion object {
+        val LIVE_STATES = setOf(CouponState.ACTIVE, CouponState.EXPIRED, CouponState.PENDING)
+    }
+}
+
+/**
+ * מצבי קופון ומדיניות הפעולות המותרות (מאושרת — סקירה הנדסית, שלב 1):
+ *
+ * | מצב      | עריכה | מימוש | מחיקה | שחזור |
+ * |----------|-------|-------|-------|-------|
+ * | ACTIVE   |  ✓    |  ✓    |  ✓    |       |
+ * | EXPIRED  |  ✓    |  ✓    |  ✓    |       |
+ * | PENDING  |  ✓    |  ✓    |  ✓    |       |
+ * | USED     |       |       |  ✓    |       |   (ממומש או בארכיון — קריאה בלבד)
+ * | DELETED  |       |       |       |  ✓    |   (חובה לשחזר לפני כל פעולה אחרת)
+ *
+ * נאכף גם בממשק (DetailScreen) וגם בגבול הכתיבה (CouponRepositoryImpl).
+ */
+enum class CouponState { ACTIVE, EXPIRED, PENDING, USED, DELETED }
+
+/** שינוי תאריך תפוגה מבוקש — מבחין בין "לא שונה", "הוסר" ו"הוחלף". */
+sealed interface ExpiryEdit {
+    data object Unchanged : ExpiryEdit
+    data object Remove : ExpiryEdit
+    data class Set(val millis: Long) : ExpiryEdit
+}
+
+/** תוצאת פעולת כתיבה על קופון בודד. */
+enum class EditOutcome {
+    /** בוצע שינוי */
+    UPDATED,
+    /** הבקשה לא שינתה דבר (למשל שמירת אותה יתרה) */
+    NO_CHANGE,
+    /** הפעולה אסורה במצב הנוכחי של הקופון */
+    NOT_ALLOWED,
+    /** הקופון לא קיים */
+    NOT_FOUND
 }

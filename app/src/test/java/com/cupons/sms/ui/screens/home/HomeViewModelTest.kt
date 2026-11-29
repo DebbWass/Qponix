@@ -5,7 +5,16 @@ import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
+import com.cupons.sms.domain.usecase.ImportResult
+import com.cupons.sms.domain.usecase.ScanStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceUntilIdle
 import com.cupons.sms.testutil.MainDispatcherRule
+import com.cupons.sms.util.AppClock
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +37,11 @@ class HomeViewModelTest {
     private val prefs: AppPreferences = mockk(relaxed = true)
 
     private val now = System.currentTimeMillis()
+    // שעון שמתקדם עם הזמן הווירטואלי של ה-TestDispatcher (delay של טיימר המעבר)
+    private val clock = object : AppClock {
+        override fun now() = this@HomeViewModelTest.now + mainDispatcherRule.dispatcher.scheduler.currentTime
+    }
+    private val day = 86_400_000L
 
     private fun coupon(id: Long, code: String, expires: Long?) = Coupon(
         id = id, sender = "S", couponCode = code, receivedAt = id, expiresAt = expires
@@ -39,7 +53,7 @@ class HomeViewModelTest {
         every { repo.getDeletedCoupons() } returns flowOf(emptyList())
         every { repo.getPendingCoupons() } returns flowOf(emptyList())
         every { prefs.notificationDaysBefore } returns flowOf(3)
-        return HomeViewModel(repo, importUseCase, prefs)
+        return HomeViewModel(repo, importUseCase, prefs, clock)
     }
 
     @Test
@@ -61,14 +75,15 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `duplicate codes are deduplicated`() = runTest {
-        val a = coupon(1, "DUP", now + 10_000_000)
-        val b = coupon(2, "dup", now + 10_000_000) // אותו קוד, אותיות שונות
+    fun `coupons sharing a code stay individually visible`() = runTest {
+        // עודכן (סקירה שלב 5): בעבר הרשימה הסתירה קופון שני עם אותו קוד
+        val a = coupon(1, "DUP", now + 10_000_000).copy(merchantName = "StoreA")
+        val b = coupon(2, "dup", now + 10_000_000).copy(merchantName = "StoreB")
         val vm = buildVm(listOf(a, b))
         vm.uiState.test {
             var state = awaitItem()
             while (state.isLoading) state = awaitItem()
-            assertEquals(1, state.activeCoupons.size)
+            assertEquals(listOf(2L, 1L), state.activeCoupons.map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -91,5 +106,127 @@ class HomeViewModelTest {
         vm.enterMultiSelectMode(1L)
         vm.toggleSelection(1L) // מסיר את האחרון
         assertFalse(vm.uiState.value.isMultiSelectMode)
+    }
+
+    // ─── stage 3: scans ───
+
+    @Test
+    fun `repeated taps do not start overlapping scans`() = runTest {
+        val gate = CompletableDeferred<ImportResult>()
+        coEvery { importUseCase.invoke() } coAnswers { gate.await() }
+        val vm = buildVm(emptyList())
+
+        vm.importFromSms()
+        vm.importFromSms()
+        advanceUntilIdle()
+        gate.complete(ImportResult(0, emptyList()))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { importUseCase.invoke() }
+        assertFalse(vm.uiState.value.isImporting)
+    }
+
+    @Test
+    fun `scan result does not overwrite room-backed pending list`() = runTest {
+        val roomPending = listOf(coupon(9, "OLDPEND", null).copy(isPending = true))
+        every { repo.getNonArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getDeletedCoupons() } returns flowOf(emptyList())
+        every { repo.getPendingCoupons() } returns flowOf(roomPending)
+        every { prefs.notificationDaysBefore } returns flowOf(3)
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList())
+        val vm = HomeViewModel(repo, importUseCase, prefs, clock)
+        advanceUntilIdle()
+
+        vm.importFromSms()
+        advanceUntilIdle()
+
+        assertEquals(listOf("OLDPEND"), vm.uiState.value.pendingCoupons.map { it.couponCode })
+    }
+
+    @Test
+    fun `failed and permission-denied scans are not reported as empty`() = runTest {
+        val vm = buildVm(emptyList())
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.FAILED)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("נכשלה"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.PERMISSION_DENIED)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("הרשאה"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(2, emptyList(), status = ScanStatus.PARTIAL)
+        vm.importFromSms(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.importMessage!!.contains("חלק"))
+
+        coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.COMPLETE)
+        vm.importFromSms(); advanceUntilIdle()
+        assertEquals("אין הודעות SMS חדשות עם קופונים", vm.uiState.value.importMessage)
+    }
+
+    @Test
+    fun `scan can be cancelled`() = runTest {
+        val gate = CompletableDeferred<ImportResult>()
+        coEvery { importUseCase.invoke() } coAnswers { gate.await() }
+        val vm = buildVm(emptyList())
+        vm.importFromSms()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isImporting)
+
+        vm.cancelImport()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isImporting)
+        assertTrue(vm.uiState.value.importMessage!!.contains("בוטלה"))
+    }
+
+    // ─── stage 5: identity, deleted tab, time transitions ───
+
+    @Test
+    fun `deleted tab shows every record and honours search`() = runTest {
+        val d1 = coupon(1, "SAME", null).copy(isDeleted = true, sender = "A")
+        val d2 = coupon(2, "SAME", null).copy(isDeleted = true, sender = "B")
+        every { repo.getNonArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getArchivedCoupons() } returns flowOf(emptyList())
+        every { repo.getDeletedCoupons() } returns flowOf(listOf(d1, d2))
+        every { repo.getPendingCoupons() } returns flowOf(emptyList())
+        every { prefs.notificationDaysBefore } returns flowOf(3)
+        val vm = HomeViewModel(repo, importUseCase, prefs, clock)
+        runCurrent()
+        assertEquals(2, vm.uiState.value.deletedCoupons.size)
+
+        vm.onSearchQueryChange("B")
+        runCurrent()
+        assertEquals(listOf(2L), vm.uiState.value.deletedCoupons.map { it.id })
+    }
+
+    @Test
+    fun `coupon moves to expired when time passes without interaction`() = runTest {
+        val c = coupon(1, "SOON", now + 2 * day)
+        val vm = buildVm(listOf(c))
+        runCurrent()
+        assertEquals(listOf(1L), vm.uiState.value.expiringSoonCoupons.map { it.id })
+        assertTrue(vm.uiState.value.expiredCoupons.isEmpty())
+
+        advanceTimeBy(2 * day + 10)
+        runCurrent()
+
+        assertEquals(listOf(1L), vm.uiState.value.expiredCoupons.map { it.id })
+        assertTrue(vm.uiState.value.activeCoupons.isEmpty())
+        assertTrue(vm.uiState.value.expiringSoonCoupons.isEmpty())
+    }
+
+    @Test
+    fun `coupon enters expiring soon at the window boundary`() = runTest {
+        val c = coupon(1, "LATER", now + 10 * day)
+        val vm = buildVm(listOf(c))
+        runCurrent()
+        assertTrue(vm.uiState.value.expiringSoonCoupons.isEmpty())
+
+        advanceTimeBy(7 * day + 10)   // חלון 3 ימים → כניסה אחרי 7 ימים
+        runCurrent()
+
+        assertEquals(listOf(1L), vm.uiState.value.expiringSoonCoupons.map { it.id })
+        assertEquals(listOf(1L), vm.uiState.value.activeCoupons.map { it.id })
     }
 }

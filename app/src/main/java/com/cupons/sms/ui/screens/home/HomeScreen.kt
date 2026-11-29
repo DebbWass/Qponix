@@ -56,7 +56,21 @@ fun HomeScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions[Manifest.permission.READ_SMS] == true) viewModel.importFromSms()
+        // מעקב נפרד: READ_SMS (סריקה) ו-RECEIVE_SMS (קליטה בזמן-אמת).
+        // המצב נקרא מהמערכת (המפה כוללת רק את מה שהתבקש בפועל).
+        fun granted(p: String) =
+            ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+        if (permissions.isNotEmpty() && granted(Manifest.permission.READ_SMS)) {
+            viewModel.importFromSms()
+            if (!granted(Manifest.permission.RECEIVE_SMS)) viewModel.onRealtimeSmsPermissionDenied()
+        } else {
+            viewModel.onSmsPermissionDenied()
+        }
+    }
+
+    // חזרה לאפליקציה → חישוב מחדש של הטאבים לפי הזמן הנוכחי (קופונים שפגו בינתיים)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshTime()
     }
 
     val snackbarHost = remember { SnackbarHostState() }
@@ -236,22 +250,30 @@ fun HomeScreen(
                             .clip(CircleShape)
                             .background(Brush.linearGradient(BrandGradient))
                             .clickable {
-                                val hasPerm = ContextCompat.checkSelfPermission(
-                                    context, Manifest.permission.READ_SMS
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasPerm) viewModel.importFromSms()
-                                else permissionLauncher.launch(
-                                    arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-                                )
+                                // בזמן סריקה — לחיצה מבטלת (ולא מתחילה סריקה חופפת)
+                                if (uiState.isImporting) {
+                                    viewModel.cancelImport()
+                                    return@clickable
+                                }
+                                val missing = listOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+                                    .filter {
+                                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                                    }
+                                // חסרה הרשאה כלשהי → בקשה; הסריקה מתחילה ב-callback אם READ_SMS קיימת
+                                if (missing.isEmpty()) viewModel.importFromSms()
+                                else permissionLauncher.launch(missing.toTypedArray())
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         if (uiState.isImporting) {
+                            // לחיצה על הכפתור בזמן סריקה = ביטול
                             CircularProgressIndicator(
                                 modifier    = Modifier.size(26.dp),
                                 color       = Color.White,
                                 strokeWidth = 2.5.dp
                             )
+                            Icon(Icons.Default.Close, contentDescription = "בטל סריקה",
+                                tint = Color.White, modifier = Modifier.size(14.dp))
                         } else {
                             Icon(Icons.Default.Refresh, contentDescription = "סרוק SMS",
                                 tint = Color.White, modifier = Modifier.size(26.dp))

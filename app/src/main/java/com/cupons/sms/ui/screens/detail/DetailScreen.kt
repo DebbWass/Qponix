@@ -1,7 +1,5 @@
 package com.cupons.sms.ui.screens.detail
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -18,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,10 +34,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.domain.model.CouponState
+import com.cupons.sms.domain.model.ExpiryEdit
+import com.cupons.sms.domain.model.Money
 import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.ui.components.DateInputField
 import com.cupons.sms.ui.components.millisToDateString
-import com.cupons.sms.ui.components.parseDateToMillis
+import com.cupons.sms.util.InputParsing
+import com.cupons.sms.util.SafeUrl
 import com.cupons.sms.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -123,14 +126,24 @@ private fun CouponDetailPage(
     // Dialog: אישור מימוש
     var showUsedDialog by remember { mutableStateOf(false) }
 
-    if (showBalanceDialog) {
+    // הדיאלוג נסגר רק אחרי שמירה שהצליחה (בכישלון — נשאר פתוח עם הערכים שהוזנו)
+    LaunchedEffect(uiState.editCompletedCount) {
+        if (uiState.editCompletedCount > 0) showBalanceDialog = false
+    }
+
+    val editableCoupon = uiState.coupon?.takeIf { it.canEdit }
+    if (showBalanceDialog && editableCoupon != null) {
         UpdateBalanceDialog(
-            coupon    = uiState.coupon,
-            onConfirm = { newBalance, note, newExpiry ->
-                viewModel.updateDetailsAndBalance(newBalance, note, newExpiry)
-                showBalanceDialog = false
+            coupon    = editableCoupon,
+            isSaving  = uiState.isSaving,
+            saveError = uiState.editError,
+            onConfirm = { newBalance, note, expiry ->
+                viewModel.updateDetailsAndBalance(newBalance, note, expiry)
             },
-            onDismiss = { showBalanceDialog = false }
+            onDismiss = {
+                viewModel.clearEditError()
+                showBalanceDialog = false
+            }
         )
     }
 
@@ -196,8 +209,10 @@ private fun CouponDetailPage(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { viewModel.deleteCoupon() }) {
-                            Icon(Icons.Default.Delete, contentDescription = "מחק", tint = Color.White)
+                        if (uiState.coupon?.canDelete == true) {
+                            IconButton(onClick = { viewModel.deleteCoupon() }) {
+                                Icon(Icons.Default.Delete, contentDescription = "מחק", tint = Color.White)
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -250,8 +265,14 @@ private fun CouponDetailPage(
                     coupon        = coupon,
                     onUpdateBalance = { showBalanceDialog = true },
                     onMarkUsed    = { showUsedDialog = true },
+                    onRestore     = { viewModel.restoreCoupon() },
                     onOpenUrl     = { url ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        // אימות + טיפול בהיעדר אפליקציה מתאימה בגבול הפתיחה (שלב 5)
+                        if (!SafeUrl.open(context, url)) {
+                            android.widget.Toast.makeText(
+                                context, "לא ניתן לפתוח את הקישור", android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -423,16 +444,39 @@ private fun ActionButtons(
     coupon: Coupon,
     onUpdateBalance: () -> Unit,
     onMarkUsed: () -> Unit,
+    onRestore: () -> Unit,
     onOpenUrl: (String) -> Unit
 ) {
-    Row(
+    // ─── מדיניות מצבים: ממומש / נמחק — קריאה בלבד ───
+    when (coupon.state) {
+        CouponState.USED -> ReadOnlyBanner("הקופון מומש — לצפייה בלבד")
+        CouponState.DELETED -> {
+            ReadOnlyBanner("הקופון נמחק — יש לשחזר אותו לפני כל פעולה")
+            Button(
+                onClick  = onRestore,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .height(48.dp),
+                shape  = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+            ) {
+                Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                Spacer(Modifier.width(4.dp))
+                Text("שחזר קופון", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        else -> Unit
+    }
+
+    if (coupon.canEdit || coupon.canMarkUsed) Row(
         modifier              = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ─── עדכון יתרה ───
-        OutlinedButton(
+        if (coupon.canEdit) OutlinedButton(
             onClick  = onUpdateBalance,
             modifier = Modifier.weight(1f).height(48.dp),
             shape    = RoundedCornerShape(14.dp),
@@ -446,7 +490,7 @@ private fun ActionButtons(
         }
 
         // ─── מימוש — gradient button ───
-        Box(
+        if (coupon.canMarkUsed) Box(
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
@@ -468,10 +512,10 @@ private fun ActionButtons(
         }
     }
 
-    // ─── פתיחת אתר ───
-    if (!coupon.websiteUrl.isNullOrBlank()) {
+    // ─── פתיחת אתר — רק לכתובת http/https תקינה ───
+    if (SafeUrl.normalize(coupon.websiteUrl) != null) {
         OutlinedButton(
-            onClick  = { onOpenUrl(coupon.websiteUrl) },
+            onClick  = { onOpenUrl(coupon.websiteUrl!!) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -482,6 +526,26 @@ private fun ActionButtons(
             Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
             Spacer(Modifier.width(4.dp))
             Text("פתח אתר מימוש", color = PrimaryGreen, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlyBanner(text: String) {
+    Surface(
+        shape    = RoundedCornerShape(14.dp),
+        color    = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier          = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Lock, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -521,10 +585,12 @@ private fun OriginalSmsSection(body: String) {
 @Composable
 private fun UsageLogItem(log: UsageLog, currency: String) {
     val sdf = SimpleDateFormat("dd/MM/yy HH:mm", Locale("he", "IL"))
+    // רשומה עם amountUsed = 0 היא "תיקון יתרה" (הגדלה/תיקון — לא נספרת כחיסכון)
+    val isCorrection = log.amountUsed == 0.0
     ListItem(
         headlineContent   = {
             Text(
-                text       = "נוצל: $currency${"%.0f".format(log.amountUsed)}",
+                text       = if (isCorrection) "תיקון יתרה" else "נוצל: $currency${Money.format(log.amountUsed)}",
                 fontWeight = FontWeight.SemiBold,
                 color      = TextPrimary
             )
@@ -532,7 +598,7 @@ private fun UsageLogItem(log: UsageLog, currency: String) {
         supportingContent = {
             Column {
                 Text(
-                    text  = "יתרה לאחר מכן: $currency${"%.0f".format(log.balanceAfter)}  •  ${sdf.format(Date(log.usedAt))}",
+                    text  = "יתרה לאחר מכן: $currency${Money.format(log.balanceAfter)}  •  ${sdf.format(Date(log.usedAt))}",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -556,7 +622,11 @@ private fun UsageLogItem(log: UsageLog, currency: String) {
             }
         },
         leadingContent = {
-            Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = SecondaryAmber)
+            Icon(
+                if (isCorrection) Icons.Default.Tune else Icons.Default.ShoppingCart,
+                contentDescription = null,
+                tint = SecondaryAmber
+            )
         },
         colors = ListItemDefaults.colors(containerColor = CardBackground)
     )
@@ -565,28 +635,36 @@ private fun UsageLogItem(log: UsageLog, currency: String) {
 /**
  * Dialog לעדכון יתרה + תאריך תפוגה.
  *
- * @param onConfirm (newBalance, note, newExpiry in ms)
+ * אימות לפי שדה: סכום לא תקין / תאריך לא תקין מציגים שגיאה בשדה עצמו.
+ * שדה תוקף ריק = הסרת התוקף (אם היה), תאריך זהה = ללא שינוי.
+ * שדה יתרה ריק מותר רק כשלקופון אין יתרה ידועה (= ללא שינוי).
+ *
+ * @param onConfirm (newBalance או null = ללא שינוי, note, expiry edit)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UpdateBalanceDialog(
-    coupon: Coupon?,
-    onConfirm: (Double, String?, Long?) -> Unit,
+    coupon: Coupon,
+    isSaving: Boolean,
+    saveError: String?,
+    onConfirm: (Double?, String?, ExpiryEdit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // מפתח לפי coupon — כדי שהערכים ההתחלתיים ירועננו אם הקופון נטען לאחר
-    // הרכבת הדיאלוג (אחרת נלכדים ערכים ריקים ולא מתעדכנים).
-    var balanceText by remember(coupon) {
-        mutableStateOf(coupon?.remainingBalance?.toLong()?.toString() ?: "")
+    // ערכים התחלתיים לפי הקופון — שומר אגורות (99.95 ולא 99).
+    // rememberSaveable — הערכים שהוזנו שורדים סיבוב מסך.
+    var balanceText by rememberSaveable(coupon.id) {
+        mutableStateOf(Money.toInput(coupon.remainingBalance ?: coupon.originalAmount))
     }
-    var expiryText by remember(coupon) {
-        mutableStateOf(millisToDateString(coupon?.expiresAt))
+    var expiryText by rememberSaveable(coupon.id) {
+        mutableStateOf(millisToDateString(coupon.expiresAt))
     }
-    var note  by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var note by rememberSaveable(coupon.id) { mutableStateOf("") }
+    var balanceError by remember { mutableStateOf<String?>(null) }
+    var expiryError  by remember { mutableStateOf<String?>(null) }
+    val hadBalance = (coupon.remainingBalance ?: coupon.originalAmount) != null
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 text       = "עדכון פרטים",
@@ -599,13 +677,14 @@ private fun UpdateBalanceDialog(
                 // ─── יתרה ───
                 OutlinedTextField(
                     value           = balanceText,
-                    onValueChange   = { balanceText = it.filter { c -> c.isDigit() || c == '.' }; error = null },
-                    label           = { Text("יתרה חדשה (${coupon?.currency ?: "₪"})") },
+                    onValueChange   = { balanceText = InputParsing.filterMoneyTyping(it); balanceError = null },
+                    label           = { Text("יתרה חדשה (${coupon.currency})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError         = error != null,
-                    supportingText  = { error?.let { Text(it, color = ErrorRed) } },
+                    isError         = balanceError != null,
+                    supportingText  = { balanceError?.let { Text(it, color = ErrorRed) } },
                     modifier        = Modifier.fillMaxWidth(),
                     singleLine      = true,
+                    enabled         = !isSaving,
                     leadingIcon     = {
                         Icon(Icons.Default.AttachMoney, contentDescription = null, tint = PrimaryGreen)
                     }
@@ -613,10 +692,11 @@ private fun UpdateBalanceDialog(
 
                 // ─── תאריך תפוגה עם תאריכון ───
                 DateInputField(
-                    value         = expiryText,
-                    onValueChange = { expiryText = it },
-                    label         = "תאריך תפוגה",
-                    modifier      = Modifier.fillMaxWidth()
+                    value          = expiryText,
+                    onValueChange  = { expiryText = it; expiryError = null },
+                    label          = "תאריך תפוגה (ריק = ללא תוקף)",
+                    modifier       = Modifier.fillMaxWidth(),
+                    errorText      = expiryError
                 )
 
                 // ─── הערה ───
@@ -626,29 +706,50 @@ private fun UpdateBalanceDialog(
                     label         = { Text("הערה (תופיע בהיסטוריית השימושים)") },
                     modifier      = Modifier.fillMaxWidth(),
                     maxLines      = 3,
+                    enabled       = !isSaving,
                     leadingIcon   = {
                         Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, tint = PrimaryGreen)
                     }
                 )
+
+                // ─── שגיאת שמירה (הערכים נשמרים בשדות) ───
+                if (saveError != null) {
+                    Text(saveError, color = ErrorRed, style = MaterialTheme.typography.bodySmall)
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    val balance = balanceText.toDoubleOrNull()
-                    if (balance == null || balance < 0) {
-                        error = "יש להזין סכום תקין"
-                    } else {
-                        val newExpiry = parseDateToMillis(expiryText)
-                            ?: coupon?.expiresAt  // אם לא שונה — שמור ישן
-                        onConfirm(balance, note.ifBlank { null }, newExpiry)
+                enabled = !isSaving,
+                onClick = click@{
+                    val balanceInput = InputParsing.parseMoney(balanceText)
+                    val newBalance: Double? = when (balanceInput) {
+                        is InputParsing.MoneyInput.Valid -> balanceInput.value
+                        InputParsing.MoneyInput.Empty ->
+                            if (hadBalance) { balanceError = "יש להזין יתרה (0 ומעלה)"; return@click } else null
+                        InputParsing.MoneyInput.Invalid -> {
+                            balanceError = "סכום לא תקין (לדוגמה 99.95)"; return@click
+                        }
                     }
+                    val expiry = when (val e = InputParsing.parseExpiryEdit(expiryText, coupon.expiresAt)) {
+                        is InputParsing.ExpiryInput.Valid -> e.edit
+                        InputParsing.ExpiryInput.Invalid -> {
+                            expiryError = "תאריך לא תקין (DD/MM/YYYY)"; return@click
+                        }
+                    }
+                    onConfirm(newBalance, note.ifBlank { null }, expiry)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
-            ) { Text("שמור", color = Color.White, fontWeight = FontWeight.Bold) }
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                } else {
+                    Text("שמור", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("ביטול", color = TextSecondary) }
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text("ביטול", color = TextSecondary) }
         }
     )
 }

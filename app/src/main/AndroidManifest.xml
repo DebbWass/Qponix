@@ -13,10 +13,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- VIBRATE: רטט בהתראה -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- WRITE_EXTERNAL_STORAGE: כתיבת קובץ גיבוי בתיקיית ההורדות ב-API 26–28 בלבד.
-         מ-API 29+ משתמשים ב-MediaStore ללא הרשאה זו. -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+    <!-- אין הרשאת אחסון: ייצוא הגיבוי עובר דרך ה-Document Picker (SAF) בכל גרסאות ה-API. -->
 
     <!-- הרשאות ה-SMS מרמזות על חומרת טלפוניה — מסמנים כלא-חובה כדי
          שהאפליקציה תותקן גם במכשירים ללא טלפוניה (טאבלטים / ChromeOS). -->
@@ -26,13 +23,21 @@
 
     <application
         android:name=".CuponsApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.CuponsSMS"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="false"
+        tools:targetApi="31">
+        <!-- פרטיות (סקירה הנדסית, שלב 2): האפליקציה מקומית בלבד.
+             allowBackup=false חוסם גיבוי ענן ב-Android 11 ומטה (ו-fullBackupContent מחריג הכול ליתר ביטחון).
+             ב-Android 12+ allowBackup=false אינו חוסם העברה בין מכשירים — לכן data_extraction_rules
+             מחריג את כל הדומיינים גם מ-cloud-backup וגם מ-device-transfer.
+             מעבר מכשיר: דרך הגיבוי הידני לקובץ בלבד. -->
 
         <!-- ─── Main Activity ─── -->
         <activity

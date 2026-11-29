@@ -19,14 +19,6 @@ import javax.inject.Singleton
 /** DataStore instance — singleton ברמת האפליקציה */
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "app_prefs")
 
-/** תדירות גיבוי אוטומטי */
-enum class BackupFrequency(val label: String) {
-    OFF("כבוי"),
-    DAILY("יומי"),
-    WEEKLY("שבועי"),
-    MONTHLY("חודשי")
-}
-
 @Singleton
 class AppPreferences @Inject constructor(
     @ApplicationContext private val context: Context
@@ -36,12 +28,14 @@ class AppPreferences @Inject constructor(
         private val LAST_SCAN_TIMESTAMP     = longPreferencesKey("last_scan_timestamp")
 
         // ─── הגדרות התראות ───
+        // notifications_enabled = תזכורות תפוגה (שם המפתח נשמר לתאימות עם התקנות קיימות)
         private val NOTIFICATIONS_ENABLED   = booleanPreferencesKey("notifications_enabled")
+        private val NEW_COUPON_NOTIFICATIONS= booleanPreferencesKey("new_coupon_notifications_enabled")
         private val NOTIFICATION_DAYS_BEFORE= intPreferencesKey("notification_days_before")
 
         // ─── הגדרות גיבוי ───
-        private val BACKUP_FREQUENCY        = stringPreferencesKey("backup_frequency")
-        private val DRIVE_BACKUP_ENABLED    = booleanPreferencesKey("drive_backup_enabled")
+        // (backup_frequency / drive_backup_enabled הוסרו — גיבוי אוטומטי ל-Drive מעולם לא מומש,
+        //  והאפליקציה מקומית בלבד. ערכים ישנים שנשמרו פשוט לא נקראים.)
         private val LAST_BACKUP_TIMESTAMP   = longPreferencesKey("last_backup_timestamp")
 
         // ─── מילות מפתח מותאמות ───
@@ -82,8 +76,17 @@ class AppPreferences @Inject constructor(
 
     // ─── הגדרות התראות ───
 
+    /** תזכורות תפוגה (ExpiryNotificationWorker) */
     val notificationsEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+
+    /** התראות "קופון חדש" / "ממתין לאישור" (SMS + WhatsApp) — מתג נפרד */
+    val newCouponNotificationsEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[NEW_COUPON_NOTIFICATIONS] ?: true }
+
+    suspend fun setNewCouponNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[NEW_COUPON_NOTIFICATIONS] = enabled }
+    }
 
     val notificationDaysBefore: Flow<Int> =
         context.dataStore.data.map { it[NOTIFICATION_DAYS_BEFORE] ?: 3 }
@@ -98,25 +101,8 @@ class AppPreferences @Inject constructor(
 
     // ─── הגדרות גיבוי ───
 
-    val backupFrequency: Flow<BackupFrequency> =
-        context.dataStore.data.map {
-            BackupFrequency.entries.find { e -> e.name == it[BACKUP_FREQUENCY] }
-                ?: BackupFrequency.OFF
-        }
-
-    val driveBackupEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[DRIVE_BACKUP_ENABLED] ?: false }
-
     val lastBackupTimestamp: Flow<Long> =
         context.dataStore.data.map { it[LAST_BACKUP_TIMESTAMP] ?: 0L }
-
-    suspend fun setBackupFrequency(frequency: BackupFrequency) {
-        context.dataStore.edit { it[BACKUP_FREQUENCY] = frequency.name }
-    }
-
-    suspend fun setDriveBackupEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[DRIVE_BACKUP_ENABLED] = enabled }
-    }
 
     suspend fun saveLastBackupTimestamp(timestamp: Long) {
         context.dataStore.edit { it[LAST_BACKUP_TIMESTAMP] = timestamp }

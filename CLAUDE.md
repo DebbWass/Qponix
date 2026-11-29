@@ -54,13 +54,23 @@ Active tab for user confirmation/rejection. Confidence is clamped to `[0,1]`.
 6-stage pipeline in `SmsParser.kt`:
 0. Blacklist check → 1. Keyword detection → 2. Code extraction →
 3. Confidence scoring → 4. Amount → 5. Expiry/URL/Merchant
+Codes keep their original casing. A weak code (letters-only without an explicit label) or several amounts
+without value context cap confidence at 0.59 → pending. Dates are strictly validated (`java.time`).
+Parser changes must start with regression tests in `SmsParserRegressionTest`.
 
 ## Database
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).
+Schemas are exported to `app/schemas/` and committed; any entity change needs a version bump, a migration,
+the new schema JSON, and an extended `RoomUpgradeTest`.
 Soft delete — coupons are never physically deleted; `is_deleted = 1` moves them to "Deleted" tab.
-Cross-DAO writes (`updateBalance`, `markAsUsed`) run inside `db.withTransaction {}`.
-Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) whose
-`coupon_code` + `sender` already exists (guards against real-time vs inbox-scan double import).
+Cross-DAO writes (`editDetails`, `markAsUsed`, backup restore) run inside `db.withTransaction {}`.
+Coupon actions follow the state policy in `Coupon.state` / `canEdit` / `canRestore` (enforced in the repository).
+Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) when a coupon
+with the same `sender` + `coupon_code` (case-insensitive) was received within ±24h — including deleted
+ones — checked and inserted in one transaction (real-time vs inbox scan vs WhatsApp re-posts). Manual
+coupons are exempt; the same code re-sent outside the window is a distinct coupon.
+Real-time intake (SMS + WhatsApp) goes through `data/ingest/MessageIngestor` (parse → atomic insert →
+notification per `NewCouponNotificationPolicy`).
 
 ## Language & Locale
 All UI text is in **Hebrew**. RTL layout is enabled in `AndroidManifest.xml`.

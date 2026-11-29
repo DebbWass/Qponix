@@ -181,11 +181,12 @@ class SmsParserTest {
     }
 
     @Test
-    fun `coupon code is uppercase`() {
+    fun `coupon code keeps original casing`() {
+        // עודכן (סקירה שלב 4, D13): בעבר הקוד הומר ל-"SAVE50"
         val sms = "קוד קופון: save50"
         val result = parser.parse(sms, "Store", System.currentTimeMillis())
         assertNotNull(result)
-        assertEquals("SAVE50", result!!.couponCode)
+        assertEquals("save50", result!!.couponCode)
     }
 
     @Test

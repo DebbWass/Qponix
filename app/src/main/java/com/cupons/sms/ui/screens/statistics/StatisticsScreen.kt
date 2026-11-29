@@ -97,14 +97,14 @@ fun StatisticsScreen(
             ) {
                 StatCard(
                     title   = "חיסכון כולל",
-                    value   = "₪${"%.0f".format(uiState.totalSaved)}",
+                    value   = uiState.totalSavedText,
                     icon    = Icons.Default.Savings,
                     color   = StatusActive,
                     modifier= Modifier.weight(1f)
                 )
                 StatCard(
                     title   = "ערך שנאבד",
-                    value   = "₪${"%.0f".format(uiState.totalExpiredLost)}",
+                    value   = uiState.totalExpiredLostText,
                     icon    = Icons.Default.MoneyOff,
                     color   = ErrorRed,
                     modifier= Modifier.weight(1f)
@@ -120,6 +120,13 @@ fun StatisticsScreen(
                     value   = "${uiState.activeCoupons}",
                     icon    = Icons.Default.CardGiftcard,
                     color   = PrimaryGreenLight,
+                    modifier= Modifier.weight(1f)
+                )
+                StatCard(
+                    title   = "פגי תוקף",
+                    value   = "${uiState.expiredCoupons}",
+                    icon    = Icons.Default.HourglassEmpty,
+                    color   = ErrorRed,
                     modifier= Modifier.weight(1f)
                 )
                 StatCard(
@@ -204,10 +211,13 @@ fun StatisticsScreen(
                                 fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
 
-                        val maxAmount = uiState.monthlyUsage.maxOf { it.total }.toFloat()
-                            .takeIf { it > 0 } ?: 1f
+                        // הפסים מנורמלים לכל מטבע בנפרד — אין השוואה בין ₪ ל-$
+                        val maxByCurrency = uiState.monthlyUsage
+                            .groupBy { it.currency }
+                            .mapValues { (_, rows) -> rows.maxOf { it.total }.takeIf { it > 0 } ?: 1.0 }
+                        val recentMonths = uiState.monthlyUsage.map { it.month }.distinct().take(6).toSet()
 
-                        uiState.monthlyUsage.take(6).forEach { month ->
+                        uiState.monthlyUsage.filter { it.month in recentMonths }.forEach { month ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -231,14 +241,14 @@ fun StatisticsScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
-                                            .fillMaxWidth((month.total / maxAmount).toFloat())
+                                            .fillMaxWidth((month.total / (maxByCurrency[month.currency] ?: 1.0)).toFloat().coerceIn(0f, 1f))
                                             .clip(RoundedCornerShape(5.dp))
                                             .background(Brush.horizontalGradient(BrandGradient))
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "₪${"%.0f".format(month.total)}",
+                                    "${month.currency}${com.cupons.sms.domain.model.Money.format(month.total)}",
                                     color    = TextSecondary,
                                     fontSize = 11.sp,
                                     modifier = Modifier.width(50.dp)

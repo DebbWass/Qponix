@@ -3,16 +3,31 @@ package com.cupons.sms.domain.usecase
 import android.util.Log
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsReader
-import kotlinx.coroutines.flow.first
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
+import kotlin.coroutines.coroutineContext
+
+/** מצב סריקת Inbox — מבחין בין "ריק" ל"נכשל" */
+enum class ScanStatus {
+    /** כל התיקיות נקראו */
+    COMPLETE,
+    /** חלק מהתיקיות לא נקראו — התוצאות חלקיות */
+    PARTIAL,
+    /** אף תיקייה לא נקראה */
+    FAILED,
+    /** אין הרשאת READ_SMS */
+    PERMISSION_DENIED
+}
 
 /**
  * ImportFromSmsUseCase — ייבוא קופונים מ-SMS.
  *
  * כל סריקה: קורא את כל ה-inbox, מדלג על IDs שכבר טופלו.
  * IDs שטופלו = שכבר ב-DB + שנדחו על ידי המשתמשת.
+ * כל הכנסה אטומית (dedup + insert בטרנזקציה) — גם מול קליטה בזמן-אמת מקבילה.
  */
 class ImportFromSmsUseCase @Inject constructor(
     private val smsReader: SmsReader,
@@ -31,16 +46,22 @@ class ImportFromSmsUseCase @Inject constructor(
         val customKeywords  = prefs.customKeywords.first().toList()
         val customBlacklist = prefs.customBlacklist.first().toList()
         Log.d(TAG, "idsToSkip: ${idsToSkip.size} (existing=${existingIds.size}, rejected=${rejectedIds.size})")
-        Log.d(TAG, "customKeywords: $customKeywords")
 
         // סריקה — SmsReader מדלג אוטומטית על idsToSkip
-        val rawMessages = smsReader.readAll(idsToSkip, customKeywords, customBlacklist)
-        Log.d(TAG, "Candidates after skip: ${rawMessages.size}")
+        val scan = smsReader.readAll(idsToSkip, customKeywords, customBlacklist)
+        val status = when {
+            scan.permissionDenied -> ScanStatus.PERMISSION_DENIED
+            scan.sourcesScanned == 0 && scan.sourcesFailed > 0 -> ScanStatus.FAILED
+            scan.sourcesFailed > 0 -> ScanStatus.PARTIAL
+            else -> ScanStatus.COMPLETE
+        }
 
         var imported = 0
+        var duplicates = 0
         val pending  = mutableListOf<Coupon>()
 
-        for (msg in rawMessages) {
+        for (msg in scan.messages) {
+            coroutineContext.ensureActive()
             val coupon = Coupon(
                 smsId            = msg.smsId,
                 sender           = msg.sender,
@@ -52,26 +73,32 @@ class ImportFromSmsUseCase @Inject constructor(
                 merchantName     = msg.parsed.merchantName,
                 websiteUrl       = msg.parsed.websiteUrl,
                 receivedAt       = msg.receivedAt,
-                expiresAt        = msg.parsed.expiresAt
+                expiresAt        = msg.parsed.expiresAt,
+                confidence       = msg.parsed.confidence,
+                isPending        = msg.parsed.requiresUserConfirmation
             )
 
-            if (msg.parsed.requiresUserConfirmation) {
-                val pendingCoupon = coupon.copy(isPending = true, confidence = msg.parsed.confidence)
-                val id = repository.insertCoupon(pendingCoupon)
-                if (id > 0) pending.add(pendingCoupon.copy(id = id))
-                Log.d(TAG, "Pending: ${coupon.couponCode} (conf=${msg.parsed.confidence})")
-            } else {
-                val id = repository.insertCoupon(coupon.copy(confidence = msg.parsed.confidence))
-                if (id > 0) { imported++; Log.d(TAG, "Imported: ${coupon.couponCode}") }
+            val id = repository.insertCoupon(coupon)
+            when {
+                id <= 0 -> duplicates++
+                coupon.isPending -> pending.add(coupon.copy(id = id))
+                else -> imported++
             }
         }
 
-        Log.d(TAG, "Done: imported=$imported, pending=${pending.size}")
-        return ImportResult(imported = imported, pendingConfirmation = pending)
+        Log.d(TAG, "Done: status=$status imported=$imported pending=${pending.size} duplicates=$duplicates")
+        return ImportResult(
+            imported            = imported,
+            pendingConfirmation = pending,
+            duplicates          = duplicates,
+            status              = status
+        )
     }
 }
 
 data class ImportResult(
     val imported: Int,
-    val pendingConfirmation: List<Coupon>
+    val pendingConfirmation: List<Coupon>,
+    val duplicates: Int = 0,
+    val status: ScanStatus = ScanStatus.COMPLETE
 )
