@@ -191,7 +191,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 **English (complete) — small, low risk**
 - More labels: `your code is`, `code is`, `promo code is`, `gift code`, `PIN` (gift cards), `card number` (careful — conflicts with card-number filtering policy).
 - Textual dates: `31 Dec 2026`, `Dec 31, 2026`, `December 31st` — a month-name table + strict `java.time` validation, same rules as today.
-- **Main risk — MM/DD vs DD/MM:** `valid until 05/06/2026` is 5 June today. US-style senders (Amazon/Steam gift cards) mean 6 May. Proposal: keep day-first as the default; when the token is impossible day-first but valid month-first (`12/31/2026`), accept it as month-first; when ambiguous and the message is English-only, cap confidence at 0.59 → **pending** (user confirms). Requires a policy decision.
+- **MM/DD vs DD/MM — decided (decision 5): numeric dates are always day-first**, in English messages too, exactly as today (`valid until 05/06/2026` = 5 June). No month-first heuristic and no extra pending cap. A token that is invalid day-first (`12/31/2026`) stays rejected → no expiry (the one-year default for coupons without a date applies). Regression tests pin this so a later change cannot silently introduce month-first parsing. Textual dates (`Dec 31, 2026`) are unambiguous and are parsed normally.
 - More blacklist phrases (`your package`, `delivery`, `security code`, `login code`, `2FA`).
 
 **Arabic — medium, needs real samples**
@@ -210,7 +210,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 
 ### 3.3 Regression-test strategy (CLAUDE.md: tests first)
 
-1. **Before any parser change:** add `SmsParserRegressionTest` cases that pin today's Hebrew + English behaviour on the cases most likely to move (code labels, MM/DD tokens, multiple amounts, OTP blacklist). They must pass unchanged on `main`.
+1. **Before any parser change:** add `SmsParserRegressionTest` cases that pin today's Hebrew + English behaviour on the cases most likely to move (code labels, day-first numeric dates in English text, multiple amounts, OTP blacklist). They must pass unchanged on `main`.
 2. Collect **real anonymised messages** per new language (≥ 15–20 each: coupon, gift card, promo-without-code, OTP, order confirmation). Without real samples Arabic/Russian support is guesswork — this is the main dependency and is on the user.
 3. Per language, a test class (`SmsParserEnglishTest`, `SmsParserArabicTest`, …) with the expected `couponCode / amount / currency / expiry / pending` for each sample, written red first.
 4. Negative tests per language: OTP, delivery, bank notices must return `null`.
@@ -222,7 +222,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 | Work item | Effort |
 | --- | --- |
 | Pin current behaviour with regression tests | 0.5 day |
-| English completion (labels, textual dates, MM/DD policy, blacklist) | 1–1.5 days |
+| English completion (labels, textual dates, day-first pin, blacklist) | 1 day |
 | Lexicon refactor (no behaviour change, guarded by tests) | 0.5–1 day |
 | Digit + bidi-mark normalization | 0.5 day |
 | Arabic or Russian (each), given real samples | 1–2 days |
@@ -236,7 +236,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 | English-system users flip to English UI after update | Accepted (decision 2: follow phone language) | Clear Settings picker; mention in release notes |
 | Notifications in wrong language on API < 33 | Medium | Localized context in `NotificationHelper`; Robolectric tests at SDK 30/33 |
 | Persisted Hebrew values (`ידני`, `תיקון יתרה`) | Medium (statistics/backup compatibility) | Keep stored values, localize only at display |
-| MM/DD misread in English messages | Medium (wrong expiry → wrong tab/notification) | Ambiguous → pending; impossible-day-first → month-first |
+| US-style month-first dates in English messages read day-first | Accepted (decision 5) — occasional wrong/missing expiry for US senders | User can edit the expiry in Detail; regression tests pin day-first |
 | Large mechanical diff touches every screen | Medium (merge conflicts with parallel work) | Do extraction alone, file-by-file commits, no behaviour change, at a quiet point |
 | RTL assumptions hidden in layouts | Low–Medium | Both-direction screenshot QA of all routes |
 | Translation quality / length overflow | Low | Native review; long-text QA on small screens |
@@ -250,7 +250,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 | **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
 | **0b — Hebrew gender** | ICU `select` for ~30 gendered strings, gender preference (default neutral), Settings row, notifications follow it | זכר / נקבה / אחר in Hebrew | 1–1.5 days |
 | **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix (no upgrade pin — decision 2), bidi isolation of original-language content (decision 3) | English available | 3–4 days |
-| **2 — English messages** | Regression pins, textual dates, MM/DD policy, more labels/blacklist | Better English coupon detection | 1.5–2 days |
+| **2 — English messages** | Regression pins (incl. day-first), textual dates, more labels/blacklist | Better English coupon detection | 1.5 days |
 | **3 — Parser lexicons + normalization** | Lexicon split, digit/bidi normalization | None (robustness) | 1–1.5 days |
 | **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
 
@@ -270,6 +270,7 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 3. ✅ **Content language (29/11/2026): only the UI is translated.** Coupons and received messages stay in their original language (typical user: lives in Israel, prefers English UI, receives Hebrew coupons) — §2.6.
 4. ✅ **Hebrew gender (29/11/2026): user-selectable — זכר / נקבה / אחר**, where *אחר* uses neutral phrasing — §2.7. Default until chosen: neutral (proposed).
 
+5. ✅ **Numeric dates in messages (29/11/2026): always day-first**, also in English messages; invalid day-first tokens give no expiry — §3.2.
+
 **Decisions still needed from the user before implementation:**
-5. English dates in messages: accept the "ambiguous → pending" MM/DD policy (§3.2)?
 6. Can the user provide ~15–20 real (anonymised) English coupon messages for the parser tests?
