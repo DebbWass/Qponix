@@ -1,6 +1,11 @@
 package com.cupons.sms.data.sms
 
 import android.util.Log
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,156 +67,163 @@ class SmsParser @Inject constructor() {
         )
 
         // ─── 2. Patterns לחילוץ קוד קופון ───
-        // חשוב: הסדר קובע — הספציפיים קודמים
+        // חשוב: הסדר קובע — הספציפיים קודמים.
+        // explicitLabel = תווית קוד מפורשת (או לינק ספק מאומת) — ראיה אמינה לקוד גם בלי ספרות (D14).
+        // urlBased = הקוד נלקח מתוך URL — רק patterns כאלה רשאים לחלץ קוד מתוך כתובת.
         private val COUPON_CODE_PATTERNS = listOf(
 
-            // Pattern 1: "קוד קופון: ABC123" / "קוד ההטבה: ABC123"
-            Regex(
+            // Pattern 1: "קוד קופון: ABC123" / "קוד ההטבה: ABC123" / "קוד: ABC123"
+            CodePattern(Regex(
                 """(?:קוד\s*(?:קופון|הקופון|ההטבה|הנחה|מתנה|פרומו|:))\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
             // Pattern 2: "הקוד שלך: ABC123" / "הקוד הוא ABC123"
-            Regex(
+            CodePattern(Regex(
                 """(?:הקוד\s*(?:שלך|הוא|למימוש)?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
             // Pattern 3: "השתמש בקוד ABC123" / "use code ABC123"
-            Regex(
+            CodePattern(Regex(
                 """(?:השתמש\s+בקוד|use\s+code|enter\s+code|apply\s+code)\s+([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
             // Pattern 4: "coupon: ABC123" / "code: ABC123"
-            Regex(
+            CodePattern(Regex(
                 """(?:coupon|code|promo|voucher|giftcode)\s*[:\-]\s*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
             // Pattern 5a: "קופון: ABC123" / "גיפטקארד: ABC123" / "גיפטקארד שלך: ABC123"
-            // מכסה מקרים שבהם אין "קוד" לפני מילת המפתח העברית.
             // [^\s:]+ — כל תו שאינו רווח/נקודתיים (כולל אותיות עברית; \w לא מתאים לעברית ב-JVM)
-            Regex(
+            CodePattern(Regex(
                 """(?:קופון|גיפטקארד|גיפט\s*קארד|כרטיס\s*מתנה)\s*(?:[^\s:]+\s*)?[:\-]\s*(?!https?://)([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
             // Pattern 5b: "קוד קופון שלך: ABC123" — מילת מפתח + מילה אמצעית אופציונלית (עברית)
-            Regex(
+            CodePattern(Regex(
                 """(?:קוד\s*(?:קופון|הקופון|ההטבה|הנחה|מתנה|פרומו))\s*(?:[^\s:]+\s*)?[:\-]\s*(?!https?://)([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
-            // Pattern 5c: קוד בתוך גרשיים מיד אחרי מילת מפתח
-            // "הקופון שלך הוא "ABC123""
-            Regex(
+            // Pattern 5c: קוד בתוך גרשיים מיד אחרי מילת מפתח — "הקופון שלך הוא "ABC123""
+            CodePattern(Regex(
                 """(?:קופון|coupon|code|קוד)\s*[:\-]?\s*["«»„"'`]([A-Z0-9][A-Z0-9\-]{3,24})["»"'`]""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true),
 
-            // Pattern 6: "#ABC123" — כשיש # לפני הקוד
-            Regex("""#([A-Z][A-Z0-9]{3,19})\b"""),
+            // Pattern 6: "#ABC123" — חלש (אין תווית קוד)
+            CodePattern(Regex("""#([A-Z][A-Z0-9]{3,19})\b"""), explicitLabel = false),
 
-            // Pattern 7: קוד אחרי gift card / giftcard
-            Regex(
+            // Pattern 7: "gift card ABC123" — חלש (אין תווית קוד; "gift card worth" נפסל ע"י stopwords)
+            CodePattern(Regex(
                 """(?:gift\s*card|giftcard|voucher)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = false),
 
-            // Pattern 8: קוד מתוך URL של matana4u — למשל https://matana4u.co.il/redeem/ABC123
-            Regex(
+            // Pattern 7b: "גיפט קארד ABC123" / "קופון ABC123" — חלש (ללא מפריד)
+            CodePattern(Regex(
+                """(?:גיפט\s*קארד|גיפטקארד|כרטיס\s*מתנה|קופון)\s+([A-Z0-9][A-Z0-9\-]{3,24})""",
+                RegexOption.IGNORE_CASE
+            ), explicitLabel = false),
+
+            // Pattern 8: קוד מתוך URL של matana4u — https://matana4u.co.il/redeem/ABC123
+            CodePattern(Regex(
                 """matana4u\.[a-z.]+/(?:[^/\s]+/)*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true, urlBased = true),
 
             // Pattern 8b: קוד מתוך URL של buyme — https://buyme.co.il/link/ABC123
-            Regex(
+            CodePattern(Regex(
                 """buyme\.co\.il/(?:[^/\s]+/)*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true, urlBased = true),
 
             // Pattern 8c: קוד מתוך URL של dcgift — https://dcgift.co.il/redeem/ABC123
-            Regex(
+            CodePattern(Regex(
                 """dcgift\.co\.il/(?:[^/\s]+/)*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true, urlBased = true),
 
-            // Pattern 8d: קוד מתוך URL של gogift — למשל https://giftcard.gogift.co.il/redeem/GIFT7788
-            // ה-lookahead דורש שהמקטע יכיל לפחות ספרה אחת, כדי לא לתפוס מילים בנתיב
-            // כמו "redeem"/"gift" כקוד.
-            Regex(
+            // Pattern 8d: קוד מתוך URL של gogift — https://giftcard.gogift.co.il/redeem/GIFT7788
+            // ה-lookahead דורש לפחות ספרה אחת, כדי לא לתפוס מילים בנתיב כמו "redeem".
+            CodePattern(Regex(
                 """gogift\.co\.il/(?:[^/\s?#]+/)*(?=[A-Za-z0-9\-]*[0-9])([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true, urlBased = true),
 
             // Pattern 9: קוד כפרמטר URL — ?code=ABC123 / &coupon=ABC123
-            Regex(
+            CodePattern(Regex(
                 """[?&](?:code|coupon|voucher|gift)=([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
-            ),
+            ), explicitLabel = true, urlBased = true),
         )
 
-        // ─── Patterns לחילוץ סכום ───
-        private val AMOUNT_PATTERNS = listOf(
-            Regex("""₪\s*(\d+(?:\.\d{1,2})?)"""),
-            Regex("""(\d+(?:\.\d{1,2})?)\s*₪"""),
-            Regex("""(\d+(?:\.\d{1,2})?)\s*(?:ש["\u2019]ח|שח|שקל(?:ים)?)"""),
-            Regex("""(?:NIS)\s*(\d+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE),
-            Regex("""(\d+(?:\.\d{1,2})?)\s*(?:NIS)""", RegexOption.IGNORE_CASE),
-            Regex("""\$\s*(\d+(?:\.\d{1,2})?)"""),
-            Regex("""(?:בשווי|ערך|worth)\s*[:\-]?\s*(\d+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE),
+        /** מילים רגילות / תחיליות URL שלעולם אינן קוד (השוואה ללא רישיות) */
+        private val CODE_STOPWORDS = setOf(
+            "http", "https", "www", "ftp", "worth", "value", "valid", "until", "your", "code",
+            "codes", "coupon", "gift", "card", "giftcard", "voucher", "promo", "link", "here",
+            "click", "redeem", "this", "that", "with", "from", "only", "free", "more", "today",
+            "expires", "expiry", "balance", "amount", "total", "the", "and", "for", "use", "enter",
+            "apply", "shop", "store", "online", "order", "page", "details", "info", "worth:"
         )
 
-        // ─── Patterns לחילוץ מטבע ───
-        private val CURRENCY_PATTERNS = mapOf(
-            Regex("""₪|ש["\u2019]ח|שח|שקל(?:ים)?|NIS""") to "₪",
-            Regex("""\$|USD""", RegexOption.IGNORE_CASE) to "$",
-            Regex("""€|EUR""", RegexOption.IGNORE_CASE) to "€",
+        // ─── סכום + מטבע — מאותו token (D15) ───
+        // מספר: "1,250" / "1,250.50" (פסיק + 3 ספרות = אלפים), "99.90" / "12,50" (1–2 ספרות = עשרוני)
+        private const val NUM = """(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)"""
+        private const val NUM_END = """(?![\d]|[.,]\d)"""
+        private val MONEY_CURRENCY_BEFORE = Regex(
+            """(?<![\p{L}\d])(₪|NIS|USD|EUR|\$|€)\s*$NUM$NUM_END""", RegexOption.IGNORE_CASE
+        )
+        private val MONEY_CURRENCY_AFTER = Regex(
+            // (?<![\p{L}...]) — ספרות שצמודות לאותיות הן חלק מקוד (AMB12345 ₪100), לא סכום
+            """(?<![\p{L}\d.,])$NUM\s*(₪|ש["״'’]ח|שח|שקלים|שקל|NIS|USD|EUR|\$|€|דולר|יורו)(?!\p{L})""",
+            RegexOption.IGNORE_CASE
+        )
+        /** סכום בלי סימן מטבע — רק אחרי מילת ערך מפורשת (ברירת מחדל ₪) */
+        private val MONEY_CONTEXT_ONLY = Regex(
+            """(?:בשווי|שווי|ערך|worth|value)\s*[:\-]?\s*$NUM$NUM_END""", RegexOption.IGNORE_CASE
+        )
+        /** הקשר ערך מיד לפני הסכום: "בשווי ₪50", "worth $25", "יתרה: 80 ₪" */
+        private val VALUE_CONTEXT_BEFORE = Regex(
+            """(?:בשווי|שווי|ערך|יתרה|יתרת|worth|value|balance)\s*[:\-]?\s*(?:של\s*)?$""",
+            RegexOption.IGNORE_CASE
         )
 
-        // ─── Patterns לחילוץ תאריך תפוגה ───
-        // חשוב: הסדר קובע — patterns עם הקשר מילולי קודמים לפטרנים גנריים
-        private val EXPIRY_PATTERNS = listOf(
+        // ─── תאריכים ───
+        // token מלא: ISO (2026-12-31) או DD/MM[/YY|YYYY] עם / . -
+        private const val DATE = """(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}(?:[/.\-](?:\d{4}|\d{2}))?)"""
+        private const val DATE_END = """(?![\d]|[/.\-]\d)"""
 
-            // Pattern 1: "תוקף עד" / "בתוקף עד" / "valid until" / "expires" + תאריך
-            // מכסה: "בתוקף עד 31/12/2026", "valid until 2026-12-31"
+        // patterns עם הקשר תפוגה מפורש — קודמים לכל fallback
+        private val EXPIRY_CONTEXT_PATTERNS = listOf(
+            // "תוקף עד" / "בתוקף עד" / "valid until" / "expires" / "expiry date" + תאריך
             Regex(
-                """(?:תוקף\s+עד|בתוקף\s+עד|valid\s+until|expires?(?:\s+on)?|עד\s+תאריך)\s*[:\-]?\s*(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?)""",
+                """(?:תוקף\s+עד|בתוקף\s+עד|valid\s+(?:until|till|through|thru)|expires?(?:\s+on)?|expiry(?:\s+date)?|עד\s+תאריך)\s*[:\-]?\s*$DATE$DATE_END""",
                 RegexOption.IGNORE_CASE
             ),
-
-            // Pattern 2: "עד ה" + ספרות — עברית עם ה' הידיעה + ניקוד אפשרי
-            // מכסה: "עד ה-4.4.26", "עד ה- 9.4", "עד ה 4/4", "עד ה4.4.26"
-            Regex(
-                """עד\s+ה['\u05be\-\s]*(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?)"""
-            ),
-
-            // Pattern 3: "בתוקף" לבד (ללא "עד") + תאריך
-            // מכסה: "בתוקף 24.2.26", "תוקף עד 9.4"
-            Regex(
-                """(?:בתוקף|תוקף)\s+(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?)""",
-                RegexOption.IGNORE_CASE
-            ),
-
-            // Pattern 4: "עד" + תאריך (ישיר, ללא ה')
-            // מכסה: "עד 11.4", "עד 10.3.26", "עד 31/12/2025"
-            Regex(
-                """(?<!\p{L})עד\s+(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?)(?![/.\-\d])"""
-            ),
-
-            // Pattern 5: "until" / "by" + date (English)
-            Regex(
-                """(?:until|by|before)\s+(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?)""",
-                RegexOption.IGNORE_CASE
-            ),
-
-            // Pattern 6: תאריך עם שנה 4 ספרות — dd/mm/yyyy  (generic fallback)
-            Regex("""(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4})"""),
-
-            // Pattern 7: תאריך עם שנה 2 ספרות — dd/mm/yy  (generic fallback)
-            Regex("""(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2})\b"""),
+            // "עד ה-4.4.26", "עד ה- 9.4", "עד ה 4/4"
+            Regex("""עד\s+ה['־\-\s]*$DATE$DATE_END"""),
+            // "בתוקף 24.2.26"
+            Regex("""(?:בתוקף|תוקף)\s+$DATE$DATE_END""", RegexOption.IGNORE_CASE),
+            // "עד 11.4", "עד 31/12/2025"
+            Regex("""(?<!\p{L})עד\s+$DATE$DATE_END"""),
+            // "until" / "by" / "before" + date
+            Regex("""(?:until|till|by|before)\s+$DATE$DATE_END""", RegexOption.IGNORE_CASE),
         )
+
+        /** fallback: תאריך מלא (עם שנה) בלי הקשר — רק אם לא קודם לו הקשר הנפקה/רכישה */
+        private val FULL_DATE_TOKEN = Regex(
+            """(?<![\d/.\-])(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-](?:\d{4}|\d{2}))$DATE_END"""
+        )
+        private val ISSUE_CONTEXT_BEFORE = Regex(
+            """(?:issued|issue\s+date|purchased|purchase\s+date|sent|ordered|dated|from|הונפק|הנפקה|נשלח|נרכש|נקנה|רכישה|מתאריך|החל\s+מ)[^\d]{0,15}$""",
+            RegexOption.IGNORE_CASE
+        )
+        private val ISO_DATE = Regex("""^(\d{4})-(\d{1,2})-(\d{1,2})$""")
 
         private val URL_PATTERN = Regex("""https?://[^\s<>"]+""")
 
@@ -224,6 +236,9 @@ class SmsParser @Inject constructor() {
 
         // דומיינים של ספקי גיפטקארד ודאיים — מקבלים boost ביטחון (auto-import)
         private val CERTAIN_COUPON_DOMAINS = listOf("matana4u", "gogift.co.il")
+
+        /** תקרת ביטחון כשחסרה ראיה אמינה — תמיד < CONFIDENCE_AUTO_IMPORT → ממתין לאישור */
+        private const val REVIEW_CAP = CONFIDENCE_AUTO_IMPORT - 0.01f
     }
 
     // ─── פונקציה ראשית ───
@@ -257,17 +272,17 @@ class SmsParser @Inject constructor() {
             return null
         }
 
-        // שלב 2: קוד קופון ממשי — חובה
-        val couponCode = extractCouponCode(body) ?: run {
+        // שלב 2: קוד קופון ממשי — חובה (אותיות מקוריות נשמרות — D13)
+        val code = extractCouponCode(body) ?: run {
             Log.d(TAG, "parse: skip=no_code")
             return null
         }
 
         // שלב 3: חישוב confidence
         var confidence = 0.5f
-        val amountResult = extractAmount(body).also { if (it != null) confidence += 0.25f }
-        val expiresAt    = extractExpiry(body, receivedAt).also { if (it != null) confidence += 0.15f }
-        val url          = extractUrl(body).also      {
+        val money     = extractMoney(body).also { if (it != null) confidence += 0.25f }
+        val expiresAt = extractExpiry(body, receivedAt).also { if (it != null) confidence += 0.15f }
+        val url       = extractUrl(body).also {
             if (it != null) {
                 confidence += 0.10f
                 // לינקים של ספקי גיפטקארד ידועים הם קופונים ודאיים — boost נוסף
@@ -280,16 +295,21 @@ class SmsParser @Inject constructor() {
         // הצמדה לטווח [0,1] — ה-boost עלול לחרוג מ-1.0
         confidence = confidence.coerceIn(0f, 1f)
 
+        // ראיה אמינה לייבוא אוטומטי: קוד אמין (D14) וסכום חד-משמעי (D15).
+        // סכום / URL לא "מרימים" מעל הסף קוד חלש — במקרה כזה ממתין לאישור.
+        val needsReview = !code.credible || money?.ambiguous == true
+        if (needsReview) confidence = minOf(confidence, REVIEW_CAP)
+
         Log.d(
             TAG,
-            "parse: ok confidence=$confidence hasAmount=${amountResult != null} " +
-                "hasExpiry=${expiresAt != null} hasUrl=${url != null}"
+            "parse: ok confidence=$confidence hasAmount=${money != null} " +
+                "hasExpiry=${expiresAt != null} hasUrl=${url != null} review=$needsReview"
         )
 
         return ParsedSmsData(
-            couponCode               = couponCode,
-            originalAmount           = amountResult?.amount,
-            currency                 = extractCurrency(body),
+            couponCode               = code.value,
+            originalAmount           = money?.amount,
+            currency                 = money?.currency ?: "₪",
             merchantName             = extractMerchant(body, sender, url),
             websiteUrl               = url,
             expiresAt                = expiresAt,
@@ -300,90 +320,150 @@ class SmsParser @Inject constructor() {
 
     /**
      * חילוץ תאריך תפוגה בלבד — לשימוש בסריקה מחדש של קופונים קיימים ב-DB.
-     * לא מריץ את כל ה-parse, רק בודק תאריכים.
+     * אותו מפענח תאריכים קפדני של [parse].
      * @param receivedAt חותמת זמן קבלת ה-SMS — לחישוב שנה נכונה כשהתאריך חסר שנה.
      */
     fun extractExpiryOnly(body: String, receivedAt: Long = System.currentTimeMillis()): Long? = extractExpiry(body, receivedAt)
 
-    // ─── Helpers ───
+    // ─── Helpers: קוד ───
 
-    private fun extractCouponCode(body: String): String? {
+    private fun extractCouponCode(body: String): CodeCandidate? {
+        val urlRanges = URL_PATTERN.findAll(body).map { it.range }.toList()
         for (pattern in COUPON_CODE_PATTERNS) {
-            val match = pattern.find(body) ?: continue
-            val code = match.groupValues[1].trim()
-            if (code.length >= 4) return code.uppercase()
+            for (match in pattern.regex.findAll(body)) {
+                val group = match.groups[1] ?: continue
+                val code = group.value.trim()
+                if (code.length < 4) continue
+                // "https" / "www" — תחילית כתובת, לא קוד
+                if (body.startsWith("://", group.range.last + 1)) continue
+                if (code.lowercase() in CODE_STOPWORDS) continue
+                // קוד מתוך URL — רק מ-pattern של ספק / פרמטר מאומת
+                if (!pattern.urlBased && urlRanges.any { group.range.first in it }) continue
+                val credible = pattern.explicitLabel || code.any { it.isDigit() }
+                return CodeCandidate(code, credible)
+            }
         }
         return null
     }
 
-    private fun extractAmount(body: String): AmountResult? {
-        for (pattern in AMOUNT_PATTERNS) {
-            val match = pattern.find(body) ?: continue
-            val amount = match.groupValues[1].replace(",", ".").toDoubleOrNull()
-            if (amount != null && amount > 0 && amount < 100_000) return AmountResult(amount)
+    // ─── Helpers: סכום + מטבע ───
+
+    private fun extractMoney(body: String): MoneyResult? {
+        val byNumberStart = LinkedHashMap<Int, MoneyMention>()
+        fun add(numberStart: Int, rawNumber: String, rawCurrency: String?, mentionStart: Int) {
+            val amount = parseNumber(rawNumber) ?: return
+            if (amount <= 0 || amount >= 100_000) return
+            val currency = rawCurrency?.let { currencyOf(it) }
+            val existing = byNumberStart[numberStart]
+            // אותו מספר עם סימן מטבע עדיף על זיהוי לפי הקשר בלבד
+            if (existing != null && (existing.currency != null || currency == null)) return
+            val contextual = VALUE_CONTEXT_BEFORE.containsMatchIn(
+                body.substring((mentionStart - 20).coerceAtLeast(0), mentionStart)
+            )
+            byNumberStart[numberStart] = MoneyMention(amount, currency, numberStart, contextual)
         }
-        return null
+        MONEY_CURRENCY_BEFORE.findAll(body).forEach { m ->
+            add(m.groups[2]!!.range.first, m.groupValues[2], m.groupValues[1], m.range.first)
+        }
+        MONEY_CURRENCY_AFTER.findAll(body).forEach { m ->
+            add(m.groups[1]!!.range.first, m.groupValues[1], m.groupValues[2], m.range.first)
+        }
+        MONEY_CONTEXT_ONLY.findAll(body).forEach { m ->
+            val g = m.groups[1]!!
+            add(g.range.first, g.value, null, g.range.first)
+        }
+
+        val mentions = byNumberStart.values.sortedBy { it.start }
+        if (mentions.isEmpty()) return null
+        val contextual = mentions.filter { it.contextual }
+        val chosen = contextual.firstOrNull() ?: mentions.first()
+        fun distinct(list: List<MoneyMention>) = list.map { it.amount to (it.currency ?: "₪") }.distinct().size
+        val ambiguous = if (contextual.isNotEmpty()) distinct(contextual) > 1 else distinct(mentions) > 1
+        return MoneyResult(chosen.amount, chosen.currency ?: "₪", ambiguous)
     }
 
-    private fun extractCurrency(body: String): String {
-        for ((pattern, currency) in CURRENCY_PATTERNS) {
-            if (pattern.containsMatchIn(body)) return currency
+    /** "1,250" → 1250; "1,250.50" → 1250.5; "12,50" → 12.5; "99.90" → 99.9 */
+    private fun parseNumber(raw: String): Double? {
+        val normalized = if (Regex("""^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$""").matches(raw)) {
+            raw.replace(",", "")
+        } else {
+            raw.replace(',', '.')
         }
-        return "₪"
+        return normalized.toDoubleOrNull()
+    }
+
+    private fun currencyOf(token: String): String = when (token.uppercase()) {
+        "$", "USD", "דולר" -> "$"
+        "€", "EUR", "יורו" -> "€"
+        else -> "₪"
     }
 
     private fun extractUrl(body: String): String? = URL_PATTERN.find(body)?.value
 
+    // ─── Helpers: תאריך ───
+
     private fun extractExpiry(body: String, receivedAt: Long): Long? {
-        for (pattern in EXPIRY_PATTERNS) {
-            val match = pattern.find(body) ?: continue
+        // 1. הקשר תפוגה מפורש
+        for (pattern in EXPIRY_CONTEXT_PATTERNS) {
+            for (match in pattern.findAll(body)) {
+                parseDate(match.groupValues[1], receivedAt)?.let { return it }
+            }
+        }
+        // 2. fallback: תאריך מלא שאינו תאריך הנפקה/רכישה
+        for (match in FULL_DATE_TOKEN.findAll(body)) {
+            val before = body.substring((match.range.first - 30).coerceAtLeast(0), match.range.first)
+            if (ISSUE_CONTEXT_BEFORE.containsMatchIn(before)) continue
             parseDate(match.groupValues[1], receivedAt)?.let { return it }
         }
         return null
     }
 
-    private fun parseDate(dateStr: String, receivedAt: Long): Long? {
-        return try {
-            val parts = dateStr.trim().split(Regex("[/.\\-]"))
-            // שנה מחושבת מתאריך קבלת ה-SMS — לא השנה הנוכחית
-            val receivedYear = java.util.Calendar.getInstance()
-                .apply { timeInMillis = receivedAt }
-                .get(java.util.Calendar.YEAR)
+    /**
+     * פרסור token לתאריך בסוף היום (23:59:59.999, אזור זמן מקומי) עם אימות לוח-שנה קפדני
+     * (31/04 או 29/02 בשנה לא מעוברת → null, לא "גלגול" ליום אחר).
+     *
+     * כללים: ISO YYYY-MM-DD; DD/MM/YYYY; DD/MM/YY → 20YY; שנה מחוץ ל-2000–2099 → null.
+     * DD/MM בלי שנה → המופע הבא של התאריך: שנת הקבלה, ואם עבר (מעבר לחלון חסד של 24h)
+     * או אינו קיים באותה שנה → השנה הבאה.
+     */
+    private fun parseDate(token: String, receivedAt: Long): Long? {
+        val zone = ZoneId.systemDefault()
+        val iso = ISO_DATE.matchEntire(token.trim())
+        val (day, month, year) = if (iso != null) {
+            Triple(iso.groupValues[3].toInt(), iso.groupValues[2].toInt(), iso.groupValues[1].toInt())
+        } else {
+            val parts = token.trim().split(Regex("[/.\\-]"))
             when (parts.size) {
-                2 -> {
-                    // DD.MM — שנה חסרה: נניח שנת קבלת הקופון,
-                    // ואם התאריך יוצא בעבר (קבלה בדצמבר, תפוגה בינואר) → נגלגל לשנה הבאה
-                    val day   = parts[0].toInt()
-                    val month = parts[1].toInt() - 1
-                    if (!isValidDayMonth(day, month)) return null
-                    val cal = buildDate(receivedYear, month, day)
-                    if (cal.timeInMillis < receivedAt - ROLLOVER_GRACE_MS) {
-                        cal.add(java.util.Calendar.YEAR, 1)
-                    }
-                    cal.timeInMillis
-                }
-                3 -> {
-                    val day   = parts[0].toInt()
-                    val month = parts[1].toInt() - 1
-                    val year  = parts[2].toInt().let { y -> if (y < 100) 2000 + y else y }
-                    if (!isValidDayMonth(day, month)) return null
-                    buildDate(year, month, day).timeInMillis
-                }
-                else -> null
+                2 -> Triple(parts[0].toInt(), parts[1].toInt(), null)
+                3 -> Triple(parts[0].toInt(), parts[1].toInt(), parts[2].toInt().let { if (it < 100) 2000 + it else it })
+                else -> return null
             }
-        } catch (e: Exception) { null }
+        }
+
+        if (year != null) {
+            if (year !in 2000..2099) return null
+            return safeDate(year, month, day)?.let { endOfDay(it, zone) }
+        }
+
+        val receivedYear = Instant.ofEpochMilli(receivedAt).atZone(zone).year
+        for (candidateYear in receivedYear..receivedYear + 1) {
+            val date = safeDate(candidateYear, month, day) ?: continue
+            val millis = endOfDay(date, zone)
+            if (millis >= receivedAt - ROLLOVER_GRACE_MS) return millis
+        }
+        return null
     }
 
-    /** תקינות בסיסית — Calendar לניენטי ומגלגל "32.13" לתאריך שגוי בשקט */
-    private fun isValidDayMonth(day: Int, month: Int): Boolean =
-        day in 1..31 && month in 0..11
+    private fun safeDate(year: Int, month: Int, day: Int): LocalDate? = try {
+        LocalDate.of(year, month, day)
+    } catch (e: DateTimeException) {
+        null
+    }
 
-    /** בונה תאריך בסוף היום (23:59:59.999) עם אלפיות דטרמיניסטיות */
-    private fun buildDate(year: Int, month: Int, day: Int): java.util.Calendar =
-        java.util.Calendar.getInstance().apply {
-            set(year, month, day, 23, 59, 59)
-            set(java.util.Calendar.MILLISECOND, 999)
-        }
+    private fun endOfDay(date: LocalDate, zone: ZoneId): Long =
+        date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).atZone(zone).toInstant().toEpochMilli()
+
+    // ─── Helpers: שם עסק ───
 
     /**
      * שם בית העסק — לפי סדר עדיפויות:
@@ -427,4 +507,17 @@ data class ParsedSmsData(
     val requiresUserConfirmation: Boolean
 )
 
-private data class AmountResult(val amount: Double)
+/** pattern לחילוץ קוד + סוג הראיה שהוא מספק */
+private class CodePattern(
+    val regex: Regex,
+    val explicitLabel: Boolean,
+    val urlBased: Boolean = false
+)
+
+/** @param credible יש ראיה אמינה לקוד (ספרה, או תווית מפורשת / לינק ספק) — D14 */
+private data class CodeCandidate(val value: String, val credible: Boolean)
+
+private data class MoneyMention(val amount: Double, val currency: String?, val start: Int, val contextual: Boolean)
+
+/** @param ambiguous כמה סכומים שונים ללא הקשר ערך מכריע → ממתין לאישור (D15) */
+private data class MoneyResult(val amount: Double, val currency: String, val ambiguous: Boolean)

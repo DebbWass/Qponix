@@ -4,6 +4,22 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Fixed — Engineering review, stage 4: SMS parser accuracy (2026-11-29)
+- **Credible code evidence:** URL schemes (`https`) and ordinary words (`worth`, `value`…) are never codes;
+  codes inside a URL come only from validated provider/parameter patterns, so
+  `coupon: https://buyme.co.il/link/MyCode9` → `MyCode9`. Letters-only codes auto-import only after an
+  explicit label; otherwise the coupon is pending. An amount or a link can no longer lift a weak code over the
+  auto-import threshold.
+- **Original code casing preserved** end to end (parser and manual entry); duplicate matching stays case-insensitive.
+- **Dates:** whole tokens only; ISO `YYYY-MM-DD`; issue/purchase dates are not taken as expiry; strict calendar
+  validation (31/04, 29/02 on non-leap years are rejected instead of shifted); 2-digit years; year-less dates use the
+  next occurrence. The settings rescan uses the same parser.
+- **Amounts:** amount and currency parsed together from one token; thousands and decimal separators (`₪1,250`,
+  `12,50`, `$1,250.50`); digits glued to a code are not amounts; value context (בשווי / worth / יתרה) picks the
+  amount, and several different amounts without context send the coupon to pending.
+- 20 new regression tests written before the pattern changes (total 233). Updated old-behavior tests: parser and
+  manual entry no longer uppercase codes.
+
 ### Fixed — Engineering review, stage 3: permissions, notifications & message intake (2026-11-26)
 - **Notifications work on fresh Android 13+ installs** — enabling a notification switch requests
   `POST_NOTIFICATIONS`; settings show the effective state (permission / app / channel blocked) and refresh on resume.

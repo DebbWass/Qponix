@@ -45,7 +45,8 @@ class AddCouponViewModel @Inject constructor(
     var isSaved         by mutableStateOf(false)          ; private set
 
     // ─── Field Setters ───
-    fun onCouponCodeChange(v: String)   { couponCode    = v.uppercase().filter { it.isLetterOrDigit() || it == '-' }; couponCodeError = null }
+    // אותיות מקוריות נשמרות (D13) — יש מנפיקים שמבחינים בין גדולות לקטנות
+    fun onCouponCodeChange(v: String)   { couponCode    = v.filter { it.isLetterOrDigit() || it == '-' }; couponCodeError = null }
     fun onMerchantNameChange(v: String) { merchantName  = v }
     fun onAmountChange(v: String)       { amount        = InputParsing.filterMoneyTyping(v); amountError = null }
     fun onExpiryDateChange(v: String)   { expiryDate    = DateUtils.formatDateInput(v); expiryError = null }

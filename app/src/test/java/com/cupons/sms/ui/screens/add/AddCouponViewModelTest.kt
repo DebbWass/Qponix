@@ -79,10 +79,11 @@ class AddCouponViewModelTest {
     }
 
     @Test
-    fun `code input is uppercased and filtered`() = runTest {
+    fun `code input keeps original casing and is filtered`() = runTest {
+        // עודכן (סקירה שלב 4, D13): בעבר הקוד הומר לאותיות גדולות
         val vm = AddCouponViewModel(repo)
         vm.onCouponCodeChange("ab-12!x")
-        assertEquals("AB-12X", vm.couponCode)
+        assertEquals("ab-12x", vm.couponCode)
     }
 
     // ─── stage 1: field validation + failure preserves input ───

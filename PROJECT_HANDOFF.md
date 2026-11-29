@@ -30,8 +30,8 @@ lint **0 errors, 47 warnings**.
 | 1 | Balance, usage history, editing | ✅ COMPLETE (2026-11-26) — 158/158, lint 0/47, APK builds |
 | 2 | Backup, restore, privacy | ✅ COMPLETE (2026-11-26) — 178/178, lint 0/47, APK builds |
 | 3 | Permissions, notifications, ingestion | ✅ COMPLETE (2026-11-26) — 213/213, lint 0/47, APK builds |
-| 4 | SMS parser accuracy | ⏳ NEXT — needs user decisions (see below) |
-| 5 | Home, detail navigation, statistics | pending |
+| 4 | SMS parser accuracy | ✅ COMPLETE (2026-11-29) — 233/233, lint 0/47, APK builds |
+| 5 | Home, detail navigation, statistics | ⏳ NEXT — needs user decisions (see below) |
 | 6 | Room schema export + upgrade verification + final docs | pending |
 
 ### Decisions (approved by user, 2026-11-26)
@@ -53,6 +53,12 @@ lint **0 errors, 47 warnings**.
 - **D11 — Duplicates:** same sender + code (case-insensitive) within ±24h = same message; atomic check+insert.
   (Implementation choice, reported to user: deleted coupons also count, so a deleted coupon does not reappear.)
 - **D12 — WhatsApp:** support both WhatsApp and WhatsApp Business.
+- **D13 — Code casing (2026-11-29):** preserve original casing end to end; dedup stays case-insensitive;
+  already-uppercased stored codes stay as they are.
+- **D14 — Letters-only codes:** auto-import only after an explicit label (e.g. "קוד קופון:", "use code");
+  otherwise pending. URL schemes / ordinary words are never codes.
+- **D15 — Amounts:** value context wins; several different amounts without context → first one + pending;
+  currency taken from the same amount token.
 
 ### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
 - `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
@@ -119,6 +125,22 @@ lint **0 errors, 47 warnings**.
   `WhatsAppNotificationExtractorTest` (6), `NotificationStatusTest` (4); `ImportFromSmsUseCaseTest` 3→5,
   `HomeViewModelTest` 4→8, `SettingsViewModelTest` 4→6, `PrivacyTest` updated.
 
+### Stage 4 — SMS parser accuracy ✅ (2026-11-29)
+- Regression suite `SmsParserRegressionTest` (20) written first — 15/20 failed on the old parser, confirming
+  the review findings; all green after the changes.
+- `SmsParser`: `CodePattern(explicitLabel, urlBased)` + candidate validation (`://` follows, `CODE_STOPWORDS`,
+  inside-URL from non-URL pattern) → `CodeCandidate(credible)`; new weak Hebrew pattern 7b
+  ("גיפט קארד ABC"); no uppercasing. Money: `MONEY_CURRENCY_BEFORE/AFTER`, `MONEY_CONTEXT_ONLY`,
+  `VALUE_CONTEXT_BEFORE`, `parseNumber` (thousands vs decimal), mentions deduped per number, ambiguity flag;
+  `extractCurrency` removed (currency from the chosen token). Dates: `DATE`/`DATE_END` whole tokens, ISO,
+  `EXPIRY_CONTEXT_PATTERNS` then `FULL_DATE_TOKEN` fallback skipping `ISSUE_CONTEXT_BEFORE`; `parseDate` via
+  `java.time.LocalDate` (strict), year-less → next occurrence. Review gate: weak code or ambiguous amount →
+  confidence capped at 0.59 (pending).
+- `AddCouponViewModel`: no uppercasing. Bug caught by the new tests and fixed: digits at the end of a code
+  followed by ₪ (`AMB12345 ₪100`) were read as the amount.
+- **Updated old-behavior tests:** `SmsParserTest` "coupon code is uppercase" → keeps casing;
+  `AddCouponViewModelTest` "code input is uppercased" → keeps casing.
+
 ### Manual QA still required (cannot run in JVM suite)
 - Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
   is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
@@ -131,17 +153,20 @@ lint **0 errors, 47 warnings**.
   WhatsApp + WhatsApp Business on a real device: coupon message, a second message in the same chat
   (notification update → no duplicate), accessibility disabled. Real-time SMS + immediate inbox scan →
   one coupon. Lock screen shows no code.
+- Stage 4: scan a real inbox with Hebrew and English coupon SMS (BuyMe / GoGift / matana4u, ISO dates,
+  "₪1,250", multi-amount promos); confirm mixed-direction codes (e.g. `aBcD-12`) display and copy exactly in RTL.
 
 ### Exact next step
-Stage 4 (SMS parser accuracy). **Add parser regression tests first** (review requires it before changing
-pattern precedence). Before coding, ask the user (in Hebrew):
-1. Code casing (proposal: preserve original casing everywhere; match case-insensitively for dedup — already
-   done in stage 3; existing uppercased codes cannot be recovered and stay as is).
-2. Year-less dates `DD/MM` (proposal: keep current rule — next occurrence after receipt, 24h grace).
-3. Ambiguous amounts (proposal: several different amounts / currencies in one message → pending).
-Then fix: generic patterns capturing `https`/`worth`; credible code evidence for auto-import; ISO dates,
-issue-date vs expiry context, strict calendar validation; amount+currency parsed together from one token
-(`₪1,250`, `1.250,50`?); same parser used by the settings rescan.
+Stage 5 (home, detail navigation, statistics). The pending-list overwrite was already fixed in stage 3.
+Before coding, ask the user (in Hebrew):
+1. Lists by DB identity (proposal: remove `distinctBy(code)` in all tabs incl. Deleted; detail swipe follows the
+   visible tab + search/sort order). Changes existing `HomeViewModelTest` "duplicate codes are deduplicated".
+2. Statistics per currency (proposal: totals grouped by currency, e.g. "₪350 · $40"; active/expired counts using
+   the same rules as the home tabs — expired = active-state coupon past expiry, pending excluded).
+3. Time-based status (proposal: re-evaluate tabs on resume and at the next expiry boundary — a ticker that wakes at
+   the nearest expiry/"expiring soon" threshold, no polling).
+Then: URL validation (http/https only, add scheme when missing in manual entry, safe launch with an
+`ActivityNotFoundException` message) for manual, restored and parsed URLs.
 
 ---
 

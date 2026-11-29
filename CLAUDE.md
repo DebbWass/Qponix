@@ -54,6 +54,9 @@ Active tab for user confirmation/rejection. Confidence is clamped to `[0,1]`.
 6-stage pipeline in `SmsParser.kt`:
 0. Blacklist check → 1. Keyword detection → 2. Code extraction →
 3. Confidence scoring → 4. Amount → 5. Expiry/URL/Merchant
+Codes keep their original casing. A weak code (letters-only without an explicit label) or several amounts
+without value context cap confidence at 0.59 → pending. Dates are strictly validated (`java.time`).
+Parser changes must start with regression tests in `SmsParserRegressionTest`.
 
 ## Database
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).
