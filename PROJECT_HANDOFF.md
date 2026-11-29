@@ -13,7 +13,8 @@ Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interfac
 ## Current effort — Duplicate coupons + WhatsApp sender name (2026-11-29) ✅ COMPLETE
 
 Same branch/worktree as below (`claude/coupons-no-expiry-date-4bd751`, PR #3 open to `main`).
-**Status:** `testDebugUnitTest` **266/266** · `assembleDebug` SUCCESS · lint 0 errors.
+**Status:** `testDebugUnitTest` **268/268** · `assembleDebug` SUCCESS · lint 0 errors / 47 warnings.
+Installed on the user's phone (Galaxy S22): the v1 cleanup moved 36 copies to "נמחקו" (171 → 207 deleted).
 
 ### Diagnosis (user's phone, DB copy — 520 coupons, 171 deleted)
 - 24 pairs of the same message stored twice (real-time synthetic `smsId` + later inbox scan), all created
@@ -29,6 +30,10 @@ Same branch/worktree as below (`claude/coupons-no-expiry-date-4bd751`, PR #3 ope
   balance) → manual → approved → first received → lowest id; manual coupons never removed; runs once on start
   (flag `duplicate_cleanup_v1_done`, set only after success); home shows "הוסרו N קופונים כפולים". A simulation on
   the phone DB copy predicts 36 coupons moved to "נמחקו".
+- **D24 — Personal codes (user asked to fix the remaining Papaya duplicate):** a code with ≥ 10 letters/digits and
+  at least one digit, received again within ±30 days from any sender, is the same coupon. On the phone data this
+  also merges 3 Papa Johns personal codes (sent 20 days apart as "PapaJohns" / "Papajohns"). The cleanup flag moved to
+  `duplicate_cleanup_v2_done` so the (idempotent) cleanup runs once more on devices that already ran v1.
 - **D23 — WhatsApp sender:** "WhatsApp - <name>" (user request). Groups: "WhatsApp - <sender> (<group>)".
   Existing WhatsApp coupons keep "WhatsApp" (no reliable name to backfill).
 
@@ -41,7 +46,8 @@ Same branch/worktree as below (`claude/coupons-no-expiry-date-4bd751`, PR #3 ope
   reads `EXTRA_TITLE`, `EXTRA_CONVERSATION_TITLE`, `EXTRA_IS_GROUP_CONVERSATION`, `EXTRA_MESSAGES` (verified on the
   phone with `dumpsys notification`). `WhatsAppAccessibilityService` ingests each entry with its sender.
 - No DB schema change.
-- Tests: `WhatsAppNotificationExtractorTest` 6→11, `IntakeDedupTest` 8→11.
+- D24: `DuplicateRules.isPersonalCode` + `PERSONAL_CODE_WINDOW_MS`; `CouponDao.countSameCodeBetween`.
+- Tests: `WhatsAppNotificationExtractorTest` 6→11, `IntakeDedupTest` 8→13.
 
 ### Manual QA
 - Open the app once → message "הוסרו N קופונים כפולים"; check "נמחקו" contains only real copies; restore works.

@@ -118,6 +118,14 @@ interface CouponDao {
     """)
     suspend fun countSameCodeAndExpiry(code: String, expiresAt: Long): Int
 
+    /** אותו קוד (ללא הבחנה באותיות) שהתקבל בטווח [from, to], מכל שולח — לקוד אישי. כולל מחוקים. */
+    @Query("""
+        SELECT COUNT(*) FROM coupons
+        WHERE coupon_code = :code COLLATE NOCASE
+          AND received_at BETWEEN :from AND :to
+    """)
+    suspend fun countSameCodeBetween(code: String, from: Long, to: Long): Int
+
     // ─── Write ───
 
     /**

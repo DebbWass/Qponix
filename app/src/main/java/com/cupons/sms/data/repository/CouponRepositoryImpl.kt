@@ -239,8 +239,9 @@ class CouponRepositoryImpl @Inject constructor(
         /**
          * כלל כפילויות הקליטה המשותף (קליטה + שחזור גיבוי):
          *  1. אותה הודעה — אותו שולח + אותו קוד + ±24 שעות; או
-         *  2. אותו קופון — אותו קוד + אותו תאריך תפוגה מפורש (כל שולח, כל זמן).
-         * קוד שחוזר בלי תאריך תפוגה מחוץ לחלון — קופון נפרד (מבצעים חוזרים).
+         *  2. אותו קופון — אותו קוד + אותו תאריך תפוגה מפורש (כל שולח, כל זמן); או
+         *  3. קוד אישי ([DuplicateRules.isPersonalCode]) — אותו קוד תוך ±30 יום, מכל שולח.
+         * קוד קצר שחוזר בלי תאריך תפוגה מחוץ לחלון — קופון נפרד (מבצעים חוזרים).
          */
         suspend fun isIntakeDuplicate(
             dao: CouponDao, code: String, sender: String, receivedAt: Long, expiresAt: Long?
@@ -250,7 +251,12 @@ class CouponRepositoryImpl @Inject constructor(
                 receivedAt - INTAKE_DEDUP_WINDOW_MS,
                 receivedAt + INTAKE_DEDUP_WINDOW_MS
             ) > 0 ||
-                (expiresAt != null && dao.countSameCodeAndExpiry(code, expiresAt) > 0)
+                (expiresAt != null && dao.countSameCodeAndExpiry(code, expiresAt) > 0) ||
+                (DuplicateRules.isPersonalCode(code) && dao.countSameCodeBetween(
+                    code,
+                    receivedAt - DuplicateRules.PERSONAL_CODE_WINDOW_MS,
+                    receivedAt + DuplicateRules.PERSONAL_CODE_WINDOW_MS
+                ) > 0)
     }
 
     override fun getUsageLog(couponId: Long): Flow<List<UsageLog>> =

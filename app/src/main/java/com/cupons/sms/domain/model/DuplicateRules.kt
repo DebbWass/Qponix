@@ -5,20 +5,36 @@ package com.cupons.sms.domain.model
  *
  * שני קופונים הם "אותו קופון" אם יש להם אותו קוד (ללא הבחנה באותיות) ו-:
  *  1. אותה הודעה — אותו שולח וזמני קבלה בטווח ±24 שעות (זמן-אמת מול סריקה, עדכוני התראה); או
- *  2. אותו מבצע — אותו תאריך תפוגה מפורש (נשלח בכמה הודעות, הועבר בוואטסאפ).
- * קוד שחוזר בלי תאריך תפוגה מחוץ לחלון — קופון נפרד (מבצעים חוזרים).
+ *  2. אותו מבצע — אותו תאריך תפוגה מפורש (נשלח בכמה הודעות, הועבר בוואטסאפ); או
+ *  3. קוד אישי ([isPersonalCode] — ארוך, עם ספרות) שהתקבל שוב תוך 30 יום, מכל שולח
+ *     (תזכורת "שעות אחרונות למבצע", העברה בוואטסאפ).
+ * קוד קצר שחוזר בלי תאריך תפוגה מחוץ לחלון — קופון נפרד (מבצעים חוזרים כמו "2596").
  */
 object DuplicateRules {
 
     /** חלון זמן לזיהוי אותה הודעה בין מסלולי קליטה */
     const val SAME_MESSAGE_WINDOW_MS = 24L * 60 * 60 * 1000
 
+    /** חלון זמן לקוד אישי שנשלח שוב (תזכורת / העברה) */
+    const val PERSONAL_CODE_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
+
+    /** אורך מינימלי (אותיות + ספרות) לקוד אישי */
+    const val PERSONAL_CODE_MIN_LENGTH = 10
+
+    /**
+     * קוד אישי/ייחודי — לפחות [PERSONAL_CODE_MIN_LENGTH] אותיות וספרות, ולפחות ספרה אחת
+     * (למשל "2118-125185628", "BZS6IF6ABS5"). קודי מבצע כלליים קצרים ("2596", "SALE25") אינם.
+     */
+    fun isPersonalCode(code: String): Boolean =
+        code.count { it.isLetterOrDigit() } >= PERSONAL_CODE_MIN_LENGTH && code.any { it.isDigit() }
+
     fun isSameCoupon(a: Coupon, b: Coupon): Boolean {
         if (!a.couponCode.equals(b.couponCode, ignoreCase = true)) return false
-        val sameMessage = a.sender == b.sender &&
-            kotlin.math.abs(a.receivedAt - b.receivedAt) <= SAME_MESSAGE_WINDOW_MS
+        val gap = kotlin.math.abs(a.receivedAt - b.receivedAt)
+        val sameMessage = a.sender == b.sender && gap <= SAME_MESSAGE_WINDOW_MS
         val samePromo = a.expiresAt != null && a.expiresAt == b.expiresAt
-        return sameMessage || samePromo
+        val samePersonalCode = isPersonalCode(a.couponCode) && gap <= PERSONAL_CODE_WINDOW_MS
+        return sameMessage || samePromo || samePersonalCode
     }
 
     /**

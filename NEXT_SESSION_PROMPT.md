@@ -8,12 +8,12 @@ expire one year after receipt**, and **duplicate coupons + "WhatsApp - <sender>"
 
 ## Before doing anything
 
-1. Read `PROJECT_HANDOFF.md` → "Current effort — Duplicate coupons + WhatsApp sender name" (D21–D23),
+1. Read `PROJECT_HANDOFF.md` → "Current effort — Duplicate coupons + WhatsApp sender name" (D21–D24),
    "Earlier in this branch — One-year expiry" (D19–D20), then "Previous effort — Engineering review remediation"
    (decisions D1–D18, per-stage history, device Manual QA checklist).
 2. `git status` and `git log --oneline -10` — the last commits should be the dedup / WhatsApp-sender change and its docs.
 3. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **266/266** tests, `assembleDebug` SUCCESS, lint **0 errors**.
+   Expected: **268/268** tests, `assembleDebug` SUCCESS, lint **0 errors**.
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -21,9 +21,11 @@ expire one year after receipt**, and **duplicate coupons + "WhatsApp - <sender>"
 
 - Engineering review stages 1–6 ✅ complete, merged to `main`. Do not repeat them.
 - One-year expiry for dateless coupons ✅ (`domain/model/ExpiryRules.effectiveExpiry`).
-- Duplicates ✅: same code + same expiry = same coupon (`domain/model/DuplicateRules`), one-time soft-delete cleanup
-  on start, WhatsApp sender "WhatsApp - <name>".
+- Duplicates ✅: same code + same expiry, or a personal code within 30 days = same coupon
+  (`domain/model/DuplicateRules`), one-time soft-delete cleanup on start, WhatsApp sender "WhatsApp - <name>".
 - Remaining: user review/merge of PR #3; device Manual QA in `PROJECT_HANDOFF.md`.
+- Multi-language support: assessment only, in `docs/I18N_ASSESSMENT.md` on branch `claude/gallant-ramanujan-41f486`
+  (separate session; recommended first step: move UI strings to Hebrew `strings.xml`). Not started.
 
 ## Rules
 

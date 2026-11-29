@@ -46,7 +46,8 @@ class AppPreferences @Inject constructor(
         private val WHATSAPP_ENABLED        = booleanPreferencesKey("whatsapp_enabled")
 
         // ─── תחזוקה חד-פעמית ───
-        private val DUPLICATE_CLEANUP_DONE  = booleanPreferencesKey("duplicate_cleanup_v1_done")
+        // v2: נוסף כלל הקוד האישי — הניקוי רץ שוב פעם אחת (אידמפוטנטי; v1 כבר רץ אצל משתמשים)
+        private val DUPLICATE_CLEANUP_DONE  = booleanPreferencesKey("duplicate_cleanup_v2_done")
     }
 
     // ─── Rejected SMS IDs ───

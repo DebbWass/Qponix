@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**266 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**268 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -43,7 +43,7 @@
 | `privacy/PrivacyTest` (6) | Robolectric + ShadowLog | אין קוד/שולח/טקסט הודעה בלוג (parser, ייבוא Inbox, שחזור פגום); `allowBackup=false`; data_extraction_rules מחריג הכול מענן ומהעברה בין מכשירים |
 | `domain/usecase/ImportFromSmsUseCaseTest` (5) | MockK + Room | פיצול auto/pending, אידמפוטנטיות, שמירת pending, סטטוס סריקה (מלאה/חלקית/נכשלה/ללא הרשאה), ספירת כפילויות |
 | `data/ingest/MessageIngestorTest` (7) | Robolectric + Room | קליטה בזמן-אמת: קופון חדש / ממתין ("ממתין לאישורך"), מתג "קופון חדש" כבוי, כפילות בין מסלולים, מזהה שנדחה, טבלת מדיניות התראות |
-| `data/repository/IntakeDedupTest` (11) | Robolectric + Room | אותו קוד + אותו תאריך תפוגה משולח אחר (העברה בוואטסאפ) נדחה, תאריך שונה = קופון נפרד, `removeDuplicates` (שומר את בעל ההיסטוריה, לא נוגע בידני ובקוד חוזר, ריצה חוזרת = 0), חלון ±24h, קוד ללא רגישות לאותיות, קוד חוזר אחרי החלון, שולחים שונים, מחוק לא חוזר, ידניים פטורים, קליטה מקבילה = שורה אחת, תזכורות לא כוללות ממתינים |
+| `data/repository/IntakeDedupTest` (13) | Robolectric + Room | אותו קוד + אותו תאריך תפוגה משולח אחר (העברה בוואטסאפ) נדחה, תאריך שונה = קופון נפרד, קוד אישי תוך 30 יום מכל שולח = אותו קופון (קודים קצרים / בלי ספרות לא), `removeDuplicates` (שומר את בעל ההיסטוריה, לא נוגע בידני ובקוד חוזר, ריצה חוזרת = 0), חלון ±24h, קוד ללא רגישות לאותיות, קוד חוזר אחרי החלון, שולחים שונים, מחוק לא חוזר, ידניים פטורים, קליטה מקבילה = שורה אחת, תזכורות לא כוללות ממתינים |
 | `data/sms/SmsReaderTest` (2) | Robolectric | אין הרשאה ≠ תיבה ריקה; Provider ללא cursor = כישלון |
 | `data/whatsapp/WhatsAppNotificationExtractorTest` (11) | Robolectric | שם שולח "WhatsApp - <שם>" (צ'אט פרטי, MessagingStyle, קבוצה עם ניקוי סימנים, שורות סיכום, ברירת מחדל), חילוץ סינכרוני, WhatsApp + Business, BIG_TEXT/TEXT_LINES, ללא טקסט, חבילות/אירועים אחרים, מזהה מקור יציב |
 | `util/NotificationStatusTest` (4) | Robolectric (SDK 34) | ENABLED / PERMISSION_REQUIRED / APP_DISABLED / CHANNEL_DISABLED |

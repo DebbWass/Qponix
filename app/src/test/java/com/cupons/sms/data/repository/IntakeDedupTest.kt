@@ -65,6 +65,30 @@ class IntakeDedupTest {
         assertTrue(repo.insertCoupon(sms("SALE25", "Store", "2", t0 + 60 * day, t0 + 70 * day)) > 0)
     }
 
+    // ─── קוד אישי (ארוך, עם ספרות) שנשלח שוב תוך 30 יום ───
+
+    @Test
+    fun `personal code re-sent within 30 days is the same coupon, from any sender`() = runTest {
+        assertTrue(repo.insertCoupon(sms("2118-125185628", "0529999665", "p1", t0)) > 0)
+        // "שעות אחרונות למבצע" — יומיים אחרי, בלי תאריך תפוגה
+        assertEquals(-1L, repo.insertCoupon(sms("2118-125185628", "0529999665", "p2", t0 + 2 * day)))
+        // העברה בוואטסאפ / שולח באותיות אחרות
+        assertTrue(repo.insertCoupon(sms("bzs6if6abs5", "Papajohns", "p3", t0)) > 0)
+        assertEquals(-1L, repo.insertCoupon(sms("BZS6IF6ABS5", "PapaJohns", "p4", t0 + 20 * day)))
+        // מחוץ לחלון — קופון נפרד
+        assertTrue(repo.insertCoupon(sms("2118-125185628", "0529999665", "p5", t0 + 40 * day)) > 0)
+    }
+
+    @Test
+    fun `short promo codes are not treated as personal codes`() = runTest {
+        assertTrue(repo.insertCoupon(sms("2596", "PAPA JOHNS", "s1", t0)) > 0)
+        assertTrue(repo.insertCoupon(sms("2596", "PAPA JOHNS", "s2", t0 + 5 * day)) > 0)
+        assertTrue(repo.insertCoupon(sms("SALE25NOW", "Store", "s3", t0)) > 0)          // 9 תווים
+        assertTrue(repo.insertCoupon(sms("SALE25NOW", "Store", "s4", t0 + 5 * day)) > 0)
+        assertTrue(repo.insertCoupon(sms("SUMMERSALEX", "Store", "s5", t0)) > 0)        // בלי ספרות
+        assertTrue(repo.insertCoupon(sms("SUMMERSALEX", "Store", "s6", t0 + 5 * day)) > 0)
+    }
+
     // ─── ניקוי כפילויות קיימות ───
 
     @Test
@@ -81,15 +105,19 @@ class IntakeDedupTest {
                                           expiresAt = expiry).toEntity())
         val recurring = dao.insert(sms("2596", "PAPA JOHNS", "r2", t0 + 30 * day).toEntity())
         dao.insert(sms("2596", "PAPA JOHNS", "r1", t0).toEntity())
+        // קוד אישי שנשלח שוב אחרי יומיים — נשאר הראשון
+        val papaya1 = dao.insert(sms("2118-125185628", "0529999665", "pa1", t0).toEntity())
+        val papaya2 = dao.insert(sms("2118-125185628", "0529999665", "pa2", t0 + 2 * day).toEntity())
         // לעותק השני של BLACK25 יש היסטוריית שימוש — הוא נשמר
         db.usageLogDao().insert(UsageLogEntity(
             couponId = sms2, amountUsed = 10.0, balanceAfter = 0.0, usedAt = t0 + 4 * day))
 
-        assertEquals(3, repo.removeDuplicates())
+        assertEquals(4, repo.removeDuplicates())
 
         val deleted = dao.getAllForBackup().filter { it.isDeleted }.map { it.id }.toSet()
-        assertEquals(setOf(scanned, sms1, wa), deleted)
-        assertTrue(realtime !in deleted && sms2 !in deleted && manual !in deleted && recurring !in deleted)
+        assertEquals(setOf(scanned, sms1, wa, papaya2), deleted)
+        assertTrue(realtime !in deleted && sms2 !in deleted && manual !in deleted && recurring !in deleted &&
+            papaya1 !in deleted)
         // ריצה חוזרת — אין מה לנקות
         assertEquals(0, repo.removeDuplicates())
     }

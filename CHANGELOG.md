@@ -12,14 +12,17 @@ that never matched because every WhatsApp coupon was stored with the sender "Wha
   "same message" rule: same sender + code within ±24h). Shared rule in `domain/model/DuplicateRules`; used by
   intake (`CouponRepositoryImpl.isIntakeDuplicate`) and backup restore. A code repeated without an expiry date
   outside the window is still a distinct coupon (recurring promos).
-- **One-time cleanup** of stored duplicates on the next app start (`CouponRepository.removeDuplicates`, one
+- **Personal codes**: a long code (≥ 10 letters/digits, at least one digit — e.g. `2118-125185628`) received again
+  within 30 days, from any sender, is the same coupon ("last hours of the sale" reminders, forwards). Short promo
+  codes (`2596`, `SALE25`) are unaffected.
+- **One-time cleanup** of stored duplicates on the next app start (flag `duplicate_cleanup_v2_done`) (`CouponRepository.removeDuplicates`, one
   transaction): per group the coupon with history (usage / notes / used / changed balance) is kept, otherwise the
   first received; the rest are soft-deleted (restorable from "נמחקו"). Manual coupons are never removed. The home
   screen reports how many were moved.
 - **WhatsApp sender is now "WhatsApp - <name>"** — the chat title for a private chat, the message sender from
   MessagingStyle, "<sender> (<group>)" in groups, and the "name: " prefix of summary lines. WhatsApp's direction
   marks, "~" and "(N messages)" are stripped. Unknown → "WhatsApp" as before. Existing coupons keep their sender.
-- Tests: `WhatsAppNotificationExtractorTest` +5, `IntakeDedupTest` +3 (266 JVM tests).
+- Tests: `WhatsAppNotificationExtractorTest` +5, `IntakeDedupTest` +5 (268 JVM tests).
 
 ### Changed — Coupons without an expiry date expire after one year (2026-11-29)
 - A coupon with no known expiry date is now treated as **expired one calendar year after it was received**
