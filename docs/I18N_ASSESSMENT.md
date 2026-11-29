@@ -191,7 +191,7 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 **English (complete) — small, low risk**
 - More labels: `your code is`, `code is`, `promo code is`, `gift code`, `PIN` (gift cards), `card number` (careful — conflicts with card-number filtering policy).
 - Textual dates: `31 Dec 2026`, `Dec 31, 2026`, `December 31st` — a month-name table + strict `java.time` validation, same rules as today.
-- **MM/DD vs DD/MM:** day-first stays the default (`valid until 05/06/2026` = 5 June). Month-first support is proposed in §3.3 (decision ladder + one-tap correction); until approved, decision 5 (always day-first) stands. Textual dates (`Dec 31, 2026`) are unambiguous and are parsed normally.
+- **MM/DD vs DD/MM:** day-first stays the default (`valid until 05/06/2026` = 5 June). Month-first support follows the approved design in §3.3 (decision ladder + one-tap correction). Textual dates (`Dec 31, 2026`) are unambiguous and are parsed normally.
 - More blacklist phrases (`your package`, `delivery`, `security code`, `login code`, `2FA`).
 
 **Arabic — medium, needs real samples**
@@ -208,9 +208,9 @@ The parser language is **independent** of the UI language: a Hebrew-UI user may 
 
 **Cross-cutting design change (recommended before adding Arabic/Russian):** move the vocabulary out of `SmsParser.companion` into per-language `ParserLexicon` objects (`HebrewLexicon`, `EnglishLexicon`, …) that the pipeline merges. Patterns stay in code (not `strings.xml` — they must not change with the UI locale). This keeps `SmsParser` readable as languages grow and makes "which language matched" loggable as a code (privacy rule: never log text).
 
-### 3.3 Month-first dates (US style) — proposed solution
+### 3.3 Month-first dates (US style) — approved design (decision 5)
 
-Requested after decision 5: support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offline and local.
+Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offline and local.
 
 **What signals exist** (checked in code: `coupons.sender` holds the raw SMS `originatingAddress`, or `"WhatsApp - <name>"`; `coupons.raw_sms_body` keeps the full message):
 
@@ -292,7 +292,7 @@ Requested after decision 5: support `MM/DD` dates without breaking Israeli `DD/M
 | **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
 | **0b — Hebrew gender** | ICU `select` for ~30 gendered strings, gender preference (default neutral), Settings row, notifications follow it | זכר / נקבה / אחר in Hebrew | 1–1.5 days |
 | **1 — English UI** | `values-en`, remove forced RTL, directional audit, AppCompat per-app language, Settings picker, notification locale fix (no upgrade pin — decision 2), bidi isolation of original-language content (decision 3) | English available | 3–4 days |
-| **2 — English messages** | Regression pins, textual dates, more labels/blacklist; month-first ladder + swap hint if approved (§3.3) | Better English coupon detection | 1.5 days (+2–2.5 with §3.3) |
+| **2 — English messages** | Regression pins, textual dates, more labels/blacklist; month-first ladder + swap hint + sender memory (§3.3) | Better English coupon detection, US dates | 3.5–4 days |
 | **3 — Parser lexicons + normalization** | Lexicon split, digit/bidi normalization | None (robustness) | 1–1.5 days |
 | **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
 
@@ -312,7 +312,7 @@ Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either o
 3. ✅ **Content language (29/11/2026): only the UI is translated.** Coupons and received messages stay in their original language (typical user: lives in Israel, prefers English UI, receives Hebrew coupons) — §2.6.
 4. ✅ **Hebrew gender (29/11/2026): user-selectable — זכר / נקבה / אחר**, where *אחר* uses neutral phrasing — §2.7. Default until chosen: neutral (proposed).
 
-5. ✅ **Numeric dates in messages (29/11/2026): day-first by default.** Follow-up request: also support month-first (US) dates → proposal in §3.3, **awaiting approval**.
+5. ✅ **Numeric dates in messages (29/11/2026): day-first by default, plus month-first (US) support as proposed in §3.3 — approved**, including the Detail swap hint, per-sender memory and the optional Settings choice for English messages.
 
 **Decisions still needed from the user before implementation:**
 6. Can the user provide ~15–20 real (anonymised) English coupon messages for the parser tests?
