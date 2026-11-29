@@ -68,6 +68,11 @@ fun HomeScreen(
         }
     }
 
+    // חזרה לאפליקציה → חישוב מחדש של הטאבים לפי הזמן הנוכחי (קופונים שפגו בינתיים)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshTime()
+    }
+
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(uiState.importMessage) {
         uiState.importMessage?.let { snackbarHost.showSnackbar(it); viewModel.dismissImportMessage() }

@@ -31,8 +31,8 @@ lint **0 errors, 47 warnings**.
 | 2 | Backup, restore, privacy | ✅ COMPLETE (2026-11-26) — 178/178, lint 0/47, APK builds |
 | 3 | Permissions, notifications, ingestion | ✅ COMPLETE (2026-11-26) — 213/213, lint 0/47, APK builds |
 | 4 | SMS parser accuracy | ✅ COMPLETE (2026-11-29) — 233/233, lint 0/47, APK builds |
-| 5 | Home, detail navigation, statistics | ⏳ NEXT — needs user decisions (see below) |
-| 6 | Room schema export + upgrade verification + final docs | pending |
+| 5 | Home, detail navigation, statistics | ✅ COMPLETE (2026-11-29) — 247/247, lint 0/47, APK builds |
+| 6 | Room schema export + upgrade verification + final docs | ⏳ NEXT |
 
 ### Decisions (approved by user, 2026-11-26)
 - **D1 — Balance increase** → "correction entry": `usage_log` row with `amount_used = 0`,
@@ -59,6 +59,9 @@ lint **0 errors, 47 warnings**.
   otherwise pending. URL schemes / ordinary words are never codes.
 - **D15 — Amounts:** value context wins; several different amounts without context → first one + pending;
   currency taken from the same amount token.
+- **D16 — Lists:** every coupon by DB identity in all tabs (no hiding by code); swipe follows visible list.
+- **D17 — Statistics:** totals per currency, no conversion; counts follow the home-tab rules, pending excluded.
+- **D18 — Time-based status:** recompute on resume + one timer at the next boundary (no polling).
 
 ### Stage 1 — Balance, usage history, editing ✅ (2026-11-26)
 - `CouponRepository.editDetails(couponId, newBalance?, ExpiryEdit, note)` — one `db.withTransaction`:
@@ -141,6 +144,23 @@ lint **0 errors, 47 warnings**.
 - **Updated old-behavior tests:** `SmsParserTest` "coupon code is uppercase" → keeps casing;
   `AddCouponViewModelTest` "code input is uppercased" → keeps casing.
 
+### Stage 5 — Home, detail navigation, statistics ✅ (2026-11-29)
+- New `domain/model/ExpiryRules` (isExpired / isExpiringSoon / isLiveForCounting / nextBoundary);
+  `Coupon.isExpired` delegates to it. New `util/AppClock` (+ `SystemAppClock`, bound in `di/DispatchersModule`'s
+  `ClockModule`).
+- `HomeViewModel(repo, importUseCase, prefs, clock)`: no `distinctBy(code)`; Deleted tab filtered + sorted;
+  `_now` + `scheduleNextBoundary` timer + `refreshTime()` (HomeScreen ON_RESUME).
+- Statistics: `UsageLogDao.getTotalUsedByCurrency` / `getMonthlyUsageByCurrency` (+ `CurrencyTotal`,
+  `MonthlyCurrencyUsage`); `StatisticsViewModel(couponDao, usageLogDao, clock)` computes counts with
+  `ExpiryRules`; screen shows `Money.formatTotals`, an "expired" card, per-currency monthly bars.
+  Removed `CouponDao.getTotalExpiredValue/getActiveCouponsCount/getUsedCouponsCount` and
+  `UsageLogDao.getMonthlyUsage` (`MonthlyUsage`).
+- `util/SafeUrl` (normalize + open with BROWSABLE, NEW_TASK outside an Activity, ActivityNotFound → false);
+  DetailScreen shows the link button only for valid URLs and toasts on failure; AddCoupon validates the URL.
+- Tests: new `StatisticsQueriesTest` (1), `SafeUrlTest` (6); `StatisticsViewModelTest` rewritten (4),
+  `HomeViewModelTest` 8→11, `AddCouponViewModelTest` 9→11. **Updated old-behavior test:**
+  "duplicate codes are deduplicated" → "coupons sharing a code stay individually visible".
+
 ### Manual QA still required (cannot run in JVM suite)
 - Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
   is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
@@ -155,18 +175,20 @@ lint **0 errors, 47 warnings**.
   one coupon. Lock screen shows no code.
 - Stage 4: scan a real inbox with Hebrew and English coupon SMS (BuyMe / GoGift / matana4u, ISO dates,
   "₪1,250", multi-amount promos); confirm mixed-direction codes (e.g. `aBcD-12`) display and copy exactly in RTL.
+- Stage 5: two coupons with the same code from different senders are both visible/editable/restorable; swipe in
+  detail follows a searched/sorted tab; leave the app open across an expiry moment (tab changes without input);
+  statistics with ₪ and $ coupons; tap "open site" with an invalid stored URL / with no browser installed.
 
 ### Exact next step
-Stage 5 (home, detail navigation, statistics). The pending-list overwrite was already fixed in stage 3.
-Before coding, ask the user (in Hebrew):
-1. Lists by DB identity (proposal: remove `distinctBy(code)` in all tabs incl. Deleted; detail swipe follows the
-   visible tab + search/sort order). Changes existing `HomeViewModelTest` "duplicate codes are deduplicated".
-2. Statistics per currency (proposal: totals grouped by currency, e.g. "₪350 · $40"; active/expired counts using
-   the same rules as the home tabs — expired = active-state coupon past expiry, pending excluded).
-3. Time-based status (proposal: re-evaluate tabs on resume and at the next expiry boundary — a ticker that wakes at
-   the nearest expiry/"expiring soon" threshold, no polling).
-Then: URL validation (http/https only, add scheme when missing in manual entry, safe launch with an
-`ActivityNotFoundException` message) for manual, restored and parsed URLs.
+Stage 6 (verify upgrades + final docs) — no product decisions expected:
+1. Configure Room schema export (`ksp { arg("room.schemaLocation", "$projectDir/schemas") }`), generate and
+   commit `app/schemas/com.cupons.sms.data.db.AppDatabase/3.json`; add `sourceSets` test assets for
+   `MigrationTestHelper` if used.
+2. Open representative **v1 and v2 databases through Room** (`Room.databaseBuilder` + `addMigrations` on a
+   file created with the real v1/v2 DDL incl. usage_log rows) and assert coupons and usage logs survive, plus
+   `validateMigration` against the exported v3 schema.
+3. Full verification run, then final docs: README, TECH_SPEC (status), TESTING, CHANGELOG release section,
+   ENGINEERING_REVIEW status = all done + remaining manual-QA list, PROJECT_HANDOFF / NEXT_SESSION_PROMPT.
 
 ---
 

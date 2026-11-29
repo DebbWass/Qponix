@@ -34,4 +34,15 @@ object Money {
         if (value == null) return ""
         return BigDecimal.valueOf(round(value)).stripTrailingZeros().toPlainString()
     }
+
+    /**
+     * סכומים לפי מטבע לתצוגה — "₪350 · $40" (₪ ראשון, ללא המרה). ריק → "₪0".
+     */
+    fun formatTotals(totals: Map<String, Double>): String {
+        val nonZero = totals.filterValues { round(it) != 0.0 }
+        if (nonZero.isEmpty()) return "₪0"
+        return nonZero.entries
+            .sortedWith(compareBy<Map.Entry<String, Double>> { if (it.key == "₪") 0 else 1 }.thenBy { it.key })
+            .joinToString(" · ") { "${it.key}${format(it.value)}" }
+    }
 }

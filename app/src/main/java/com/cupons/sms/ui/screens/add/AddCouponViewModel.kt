@@ -40,6 +40,7 @@ class AddCouponViewModel @Inject constructor(
     var couponCodeError by mutableStateOf<String?>(null) ; private set
     var amountError     by mutableStateOf<String?>(null) ; private set
     var expiryError     by mutableStateOf<String?>(null) ; private set
+    var websiteUrlError by mutableStateOf<String?>(null) ; private set
     var saveError       by mutableStateOf<String?>(null) ; private set
     var isSaving        by mutableStateOf(false)          ; private set
     var isSaved         by mutableStateOf(false)          ; private set
@@ -50,7 +51,7 @@ class AddCouponViewModel @Inject constructor(
     fun onMerchantNameChange(v: String) { merchantName  = v }
     fun onAmountChange(v: String)       { amount        = InputParsing.filterMoneyTyping(v); amountError = null }
     fun onExpiryDateChange(v: String)   { expiryDate    = DateUtils.formatDateInput(v); expiryError = null }
-    fun onWebsiteUrlChange(v: String)   { websiteUrl    = v }
+    fun onWebsiteUrlChange(v: String)   { websiteUrl    = v; websiteUrlError = null }
     fun onNotesChange(v: String)        { notes         = v }
 
     // ─── Save ───
@@ -70,7 +71,11 @@ class AddCouponViewModel @Inject constructor(
             is InputParsing.OptionalDateInput.Valid -> d.millis
             InputParsing.OptionalDateInput.Invalid  -> { expiryError = "תאריך לא תקין (DD/MM/YYYY)"; null }
         }
-        if (couponCodeError != null || amountError != null || expiryError != null) return
+        // כתובת אופציונלית: ריקה מותרת; אחרת רק http/https (בלי scheme → https://)
+        val normalizedUrl: String? = if (websiteUrl.isBlank()) null else
+            com.cupons.sms.util.SafeUrl.normalize(websiteUrl)
+                ?: run { websiteUrlError = "כתובת לא תקינה (לדוגמה shop.co.il)"; null }
+        if (couponCodeError != null || amountError != null || expiryError != null || websiteUrlError != null) return
 
         val coupon = Coupon(
             id               = 0,
@@ -82,7 +87,7 @@ class AddCouponViewModel @Inject constructor(
             remainingBalance = amountDouble,
             currency         = "₪",
             merchantName     = merchantName.trim().ifBlank { null },
-            websiteUrl       = websiteUrl.trim().ifBlank { null },
+            websiteUrl       = normalizedUrl,
             receivedAt       = System.currentTimeMillis(),
             expiresAt        = expiry,
             isUsed           = false,

@@ -4,6 +4,19 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Fixed — Engineering review, stage 5: home, detail navigation & statistics (2026-11-29)
+- **Lists show every record by database identity** — coupons that share a code (e.g. two merchants) are no longer
+  hidden, in any tab including Deleted; the detail swipe follows the visible tab, search and sort.
+- **Tabs follow the clock** — shared `ExpiryRules`; tabs are recomputed on resume and by a single timer at the next
+  "expiring soon" / expiry boundary, so a coupon changes tab while the screen is open.
+- **Statistics per currency** ("₪350 · $40", no conversion); active and expired counts use the home-tab rules
+  (pending excluded, expired no longer counted as active); expired-value lost per currency. Removed the old
+  currency-mixing queries.
+- **Safe links** — only http/https URLs are shown and opened; manual entry validates the address (adds https://
+  when missing); a missing browser shows a message instead of crashing.
+- 14 new/updated tests (total 247). Updated old-behavior test: "duplicate codes are deduplicated" → coupons sharing a
+  code stay visible.
+
 ### Fixed — Engineering review, stage 4: SMS parser accuracy (2026-11-29)
 - **Credible code evidence:** URL schemes (`https`) and ordinary words (`worth`, `value`…) are never codes;
   codes inside a URL come only from validated provider/parameter patterns, so

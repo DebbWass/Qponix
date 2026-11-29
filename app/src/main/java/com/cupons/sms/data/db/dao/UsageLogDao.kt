@@ -4,8 +4,11 @@ import androidx.room.*
 import com.cupons.sms.data.db.entity.UsageLogEntity
 import kotlinx.coroutines.flow.Flow
 
-data class MonthlyUsage(val month: String, val total: Double)
 data class MerchantUsage(val merchant: String, val usageCount: Int)
+/** סה"כ שימוש לפי מטבע (סקירה שלב 5 — אין חיבור מטבעות שונים) */
+data class CurrencyTotal(val currency: String, val total: Double)
+/** שימוש חודשי לפי מטבע */
+data class MonthlyCurrencyUsage(val month: String, val currency: String, val total: Double)
 
 /**
  * DAO לטבלת `usage_log`.
@@ -29,20 +32,35 @@ interface UsageLogDao {
     @Query("SELECT * FROM usage_log ORDER BY used_at ASC")
     suspend fun getAll(): List<UsageLogEntity>
 
-    /** סה"כ סכום שנוצל בכל הזמנים */
+    /** סה"כ סכום שנוצל בכל הזמנים — כל המטבעות יחד; לתצוגה יש להשתמש ב-[getTotalUsedByCurrency] */
     @Query("SELECT COALESCE(SUM(amount_used), 0) FROM usage_log")
     suspend fun getTotalAmountUsed(): Double
 
-    /** סה"כ שימושים לפי חודש (לגרף) */
+    /** סה"כ שנוצל לפי מטבע הקופון */
     @Query("""
-        SELECT strftime('%Y-%m', used_at / 1000, 'unixepoch') as month,
-               SUM(amount_used) as total
-        FROM usage_log
-        GROUP BY month
-        ORDER BY month DESC
-        LIMIT 12
+        SELECT c.currency AS currency, COALESCE(SUM(ul.amount_used), 0) AS total
+        FROM usage_log ul
+        JOIN coupons c ON ul.coupon_id = c.id
+        GROUP BY c.currency
+        HAVING total > 0
     """)
-    suspend fun getMonthlyUsage(): List<MonthlyUsage>
+    suspend fun getTotalUsedByCurrency(): List<CurrencyTotal>
+
+    /** שימוש חודשי לפי מטבע — 12 החודשים האחרונים שיש בהם שימוש */
+    @Query("""
+        SELECT strftime('%Y-%m', ul.used_at / 1000, 'unixepoch') AS month,
+               c.currency AS currency,
+               SUM(ul.amount_used) AS total
+        FROM usage_log ul
+        JOIN coupons c ON ul.coupon_id = c.id
+        WHERE ul.amount_used > 0
+          AND strftime('%Y-%m', ul.used_at / 1000, 'unixepoch') IN (
+              SELECT DISTINCT strftime('%Y-%m', used_at / 1000, 'unixepoch') AS m
+              FROM usage_log WHERE amount_used > 0 ORDER BY m DESC LIMIT 12)
+        GROUP BY month, c.currency
+        ORDER BY month DESC, c.currency ASC
+    """)
+    suspend fun getMonthlyUsageByCurrency(): List<MonthlyCurrencyUsage>
 
     /**
      * מספר שימושים ייחודיים לפי merchant.

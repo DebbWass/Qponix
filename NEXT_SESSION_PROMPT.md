@@ -7,11 +7,11 @@ Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-cod
 ## Before doing anything
 
 1. Read `PROJECT_HANDOFF.md` → section "Current effort — Engineering review remediation"
-   (stages, approved decisions D1–D15, per-stage history, exact next step).
+   (stages, approved decisions D1–D18, per-stage history, exact next step).
 2. Read `docs/ENGINEERING_REVIEW.md` (the findings + status table at the top).
-3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 4: …".
+3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 5: …".
 4. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **233/233** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
+   Expected: **247/247** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -21,9 +21,9 @@ Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-cod
 - Stage 2 (backup, restore, privacy) ✅ complete and committed.
 - Stage 3 (permissions, notifications, ingestion) ✅ complete and committed.
 - Stage 4 (SMS parser accuracy) ✅ complete and committed.
-- **Next: Stage 5 — home, detail navigation & statistics.** First ask the user (Hebrew) to approve the Stage 5
-  decisions listed under "Exact next step" in `PROJECT_HANDOFF.md`. Then implement.
-- Remaining after that: Stage 6 (Room schema export + upgrade verification + final docs).
+- Stage 5 (home, detail navigation, statistics) ✅ complete and committed.
+- **Next: Stage 6 — Room schema export, real v1/v2 upgrade verification, final docs** (see "Exact next step"
+  in `PROJECT_HANDOFF.md`). This is the last stage.
 
 ## Rules
 

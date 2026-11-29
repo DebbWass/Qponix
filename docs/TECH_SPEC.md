@@ -12,6 +12,7 @@
 | 1.0 | 2026-04-09 | גרסה ראשונה |
 | 1.1 | 2026-04-09 | הוספת: settings, notifications, keywords, pending coupons, statistics, WhatsApp service |
 | 1.2 | 2026-04-16 | ניווט Swipe — HorizontalPager + AssistedInject per-page ViewModels |
+| 1.4-dev | 2026-11-29 | סקירה הנדסית — שלב 5: רשימות לפי זהות DB (ללא הסתרה לפי קוד), מעבר טאבים לפי זמן (ON_RESUME + טיימר למעבר הבא), סטטיסטיקה לפי מטבע וספירות לפי כללי הטאבים, אימות ופתיחה בטוחה של קישורים |
 | 1.4-dev | 2026-11-29 | סקירה הנדסית — שלב 4: ראיה אמינה לקוד (stopwords, תחיליות URL, תווית מפורשת), שמירת אותיות מקורית, תאריכים קפדניים (ISO, הנפקה ≠ תפוגה, אימות לוח שנה), סכום+מטבע מאותו token, ריבוי סכומים → ממתין |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 3: בקשת POST_NOTIFICATIONS + מצב אפקטיבי, שני מתגי התראות, מדיניות ממתינים, WhatsApp callback סינכרוני, MessageIngestor משותף, dedup אטומי ±24h, מצב READ/RECEIVE_SMS נפרד, סריקה על IO עם ביטול |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 2: גיבוי v3 דרך Document Picker, שחזור אטומי ואידמפוטנטי, הסרת Drive, חסימת Auto Backup/העברה, ניקוי לוגים רגישים |
@@ -277,6 +278,15 @@ ParsedSmsData object
 **כפילויות** — `CouponDao.countIntakeDuplicates`: אותו שולח + קוד (`COLLATE NOCASE`) + `received_at` בחלון ±24h, כולל מחוקים; נבדק ומוכנס באותה טרנזקציה (`CouponRepositoryImpl.insertCoupon`). קוד זהה שנשלח שוב מחוץ לחלון = קופון נפרד. ידניים פטורים. אותו כלל משמש בשחזור גיבוי לרשומות חיות.
 
 **סריקת Inbox** — `SmsReader.readAll` (suspend, IO, `ensureActive` לביטול) מחזיר `SmsScanResult` (נסרקו/נכשלו/אין הרשאה); `ImportFromSmsUseCase` → `ScanStatus` (COMPLETE / PARTIAL / FAILED / PERMISSION_DENIED). HomeViewModel: אין סריקות חופפות, לחיצה בזמן סריקה מבטלת, הודעה מדויקת לכל סטטוס, רשימת הממתינים מ-Room בלבד. מסך ההגדרות מציג READ_SMS ו-RECEIVE_SMS בנפרד (כולל הסבר על "הגדרות מוגבלות" בהתקנה מחוץ לחנות).
+
+---
+
+## 4d. מסך הבית, ניווט וסטטיסטיקה (סקירה — שלב 5)
+
+- **זהות רשומה:** כל הטאבים (כולל "נמחקו") מציגים כל קופון לפי ה-id שלו — `distinctBy(code)` הוסר. שני עסקים עם אותו קוד נשארים גלויים, ניתנים לעריכה ולשחזור. כפילויות אמיתיות נחסמות בקליטה (§4c). החיפוש והמיון חלים גם על "נמחקו", ורשימת ה-swipe במסך הפרטים היא בדיוק הרשימה הגלויה בטאב.
+- **מצב לפי זמן:** `domain/model/ExpiryRules` הוא מקור האמת (פג = `expiresAt < now`; פג בקרוב = לא פג ו-`≤ now + daysBefore`). `HomeViewModel` מחזיק `_now` מ-`AppClock` מוזרק; מתעדכן ב-ON_RESUME ובטיימר יחיד שמתעורר במעבר הבא (`ExpiryRules.nextBoundary`) — בלי polling. `Coupon.isExpired` משתמש באותו כלל.
+- **סטטיסטיקה:** סכומים לפי מטבע (`getTotalUsedByCurrency`, `getMonthlyUsageByCurrency`), מוצגים כ-"₪350 · $40" (`Money.formatTotals`) — ללא המרה. ספירות: פעילים / פגי תוקף לפי `ExpiryRules` על קופונים "חיים" (לא ממומשים, לא נמחקו, לא ממתינים); "ערך שנאבד" לפי מטבע מאותם קופונים פגי תוקף. השאילתות הישנות שחיברו מטבעות הוסרו.
+- **קישורים:** `util/SafeUrl` — רק http/https עם host; כתובת ידנית בלי scheme מקבלת `https://`; קלט לא תקין בהוספה ידנית = שגיאת שדה. הפתיחה (`SafeUrl.open`) בודקת שוב, מוסיפה `CATEGORY_BROWSABLE`, ומחזירה false (Toast) כשאין אפליקציה מתאימה — גם לכתובות ששוחזרו מגיבוי.
 
 ---
 

@@ -1,7 +1,5 @@
 package com.cupons.sms.ui.screens.detail
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -43,6 +41,7 @@ import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.ui.components.DateInputField
 import com.cupons.sms.ui.components.millisToDateString
 import com.cupons.sms.util.InputParsing
+import com.cupons.sms.util.SafeUrl
 import com.cupons.sms.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -268,7 +267,12 @@ private fun CouponDetailPage(
                     onMarkUsed    = { showUsedDialog = true },
                     onRestore     = { viewModel.restoreCoupon() },
                     onOpenUrl     = { url ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        // אימות + טיפול בהיעדר אפליקציה מתאימה בגבול הפתיחה (שלב 5)
+                        if (!SafeUrl.open(context, url)) {
+                            android.widget.Toast.makeText(
+                                context, "לא ניתן לפתוח את הקישור", android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -508,10 +512,10 @@ private fun ActionButtons(
         }
     }
 
-    // ─── פתיחת אתר ───
-    if (!coupon.websiteUrl.isNullOrBlank()) {
+    // ─── פתיחת אתר — רק לכתובת http/https תקינה ───
+    if (SafeUrl.normalize(coupon.websiteUrl) != null) {
         OutlinedButton(
-            onClick  = { onOpenUrl(coupon.websiteUrl) },
+            onClick  = { onOpenUrl(coupon.websiteUrl!!) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)

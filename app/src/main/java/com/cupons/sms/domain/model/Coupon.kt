@@ -71,9 +71,9 @@ data class Coupon(
     val hasAmount: Boolean
         get() = originalAmount != null || remainingBalance != null
 
-    /** האם הקופון פג תוקף */
+    /** האם הקופון פג תוקף (כלל משותף — [ExpiryRules]) */
     val isExpired: Boolean
-        get() = expiresAt != null && expiresAt < System.currentTimeMillis()
+        get() = ExpiryRules.isExpired(expiresAt, System.currentTimeMillis())
 
     /** פורמט תצוגה של הסכום — שומר אגורות (₪99.95), שלם ללא נקודה (₪100) */
     fun formatAmount(amount: Double?): String =

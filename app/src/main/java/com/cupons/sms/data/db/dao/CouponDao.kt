@@ -269,22 +269,7 @@ interface CouponDao {
         updatedAt : Long = System.currentTimeMillis()
     )
 
-    /** סה"כ ערך קופונים שפגו תוקפם לפני מימוש (ערך שנאבד) */
-    @Query("""
-        SELECT COALESCE(SUM(remaining_balance), 0)
-        FROM coupons
-        WHERE expires_at IS NOT NULL
-          AND expires_at < :now
-          AND is_used = 0
-          AND is_deleted = 0
-    """)
-    suspend fun getTotalExpiredValue(now: Long = System.currentTimeMillis()): Double
-
-    /** מספר קופונים פעילים */
-    @Query("SELECT COUNT(*) FROM coupons WHERE is_used = 0 AND is_archived = 0 AND is_deleted = 0 AND is_pending = 0")
-    suspend fun getActiveCouponsCount(): Int
-
-    /** מספר קופונים שמומשו */
-    @Query("SELECT COUNT(*) FROM coupons WHERE (is_used = 1 OR is_archived = 1) AND is_deleted = 0")
-    suspend fun getUsedCouponsCount(): Int
+    // (getTotalExpiredValue / getActiveCouponsCount / getUsedCouponsCount הוסרו בשלב 5:
+    //  הם חיברו מטבעות שונים וספרו פגי-תוקף כפעילים. הסטטיסטיקה מחושבת כעת ב-StatisticsViewModel
+    //  לפי ExpiryRules — אותם כללים כמו טאבי מסך הבית.)
 }

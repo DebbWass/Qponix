@@ -139,4 +139,29 @@ class AddCouponViewModelTest {
         assertEquals("50", vm.amount)
         assertEquals("note", vm.notes)
     }
+
+    // ─── stage 5: website url ───
+
+    @Test
+    fun `invalid website url shows field error`() = runTest {
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onWebsiteUrlChange("not a url")
+        vm.save()
+        advanceUntilIdle()
+        assertNotNull(vm.websiteUrlError)
+        coVerify(exactly = 0) { repo.insertCoupon(any()) }
+    }
+
+    @Test
+    fun `website url without scheme is saved as https`() = runTest {
+        val captured = slot<Coupon>()
+        coEvery { repo.insertCoupon(capture(captured)) } returns 1L
+        val vm = AddCouponViewModel(repo)
+        vm.onCouponCodeChange("CODE1")
+        vm.onWebsiteUrlChange("shop.co.il/redeem")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("https://shop.co.il/redeem", captured.captured.websiteUrl)
+    }
 }

@@ -146,7 +146,8 @@ fun AddCouponScreen(
                     label         = "אתר אינטרנט",
                     placeholder   = "https://...",
                     icon          = Icons.Default.Language,
-                    keyboardType  = KeyboardType.Uri
+                    keyboardType  = KeyboardType.Uri,
+                    errorText     = viewModel.websiteUrlError
                 )
             }
 

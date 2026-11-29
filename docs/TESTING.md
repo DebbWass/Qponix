@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**233 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**247 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -45,12 +45,14 @@
 | `data/sms/SmsReaderTest` (2) | Robolectric | אין הרשאה ≠ תיבה ריקה; Provider ללא cursor = כישלון |
 | `data/whatsapp/WhatsAppNotificationExtractorTest` (6) | Robolectric | חילוץ סינכרוני, WhatsApp + Business, BIG_TEXT/TEXT_LINES, ללא טקסט, חבילות/אירועים אחרים, מזהה מקור יציב |
 | `util/NotificationStatusTest` (4) | Robolectric (SDK 34) | ENABLED / PERMISSION_REQUIRED / APP_DISABLED / CHANNEL_DISABLED |
-| `ui/screens/home/HomeViewModelTest` (8) | MockK + Turbine | פיצול active/expired, dedup, מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
+| `ui/screens/home/HomeViewModelTest` (11) | MockK + Turbine | פיצול active/expired, קופונים עם אותו קוד נשארים גלויים, "נמחקו" לפי זהות + חיפוש, מעבר ל"פג תוקף" / "פג בקרוב" עם הזמן (שעון וירטואלי), מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
 | `ui/screens/detail/DetailViewModelTest` (9) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
-| `ui/screens/add/AddCouponViewModelTest` (9) | MockK | ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
+| `ui/screens/add/AddCouponViewModelTest` (11) | MockK | כתובת לא תקינה = שגיאת שדה, השלמת https://; ולידציה (כולל סכום/תאריך לא תקינים), תפוגה סוף-יום, שמירת אגורות, כישלון שומר ערכים, איפוס `isSaved` |
 | `ui/screens/settings/SettingsViewModelTest` (6) | MockK | הפרדת `isBackingUp` / `isRescanning`, ביטול בורר הייצוא, הצגת כישלון ייצוא, מצב מערכת (שלילה → אישור), מתגי התראות עצמאיים |
 | `ui/screens/settings/KeywordsViewModelTest` (3) | MockK + Turbine | שיקוף מצב, האצלה לעדכונים אטומיים |
-| `ui/screens/statistics/StatisticsViewModelTest` (2) | MockK | אגרגציה, בטיחות אפס-נתונים |
+| `ui/screens/statistics/StatisticsViewModelTest` (4) | MockK | סכומים לפי מטבע, ספירות לפי כללי הטאבים (ממתינים/ממומשים לא נספרים), אפס-נתונים, `Money.formatTotals` |
+| `data/db/StatisticsQueriesTest` (1) | Robolectric + Room | שימוש כולל וחודשי לפי מטבע, רשומות תיקון לא נספרות |
+| `util/SafeUrlTest` (6) | Robolectric | http/https תקינים, השלמת https://, דחיית javascript:/intent:/file:/ריק, אין handler → false, פתיחה תקינה, `ExpiryRules` + המעבר הבא |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |
 
 עזרים: `testutil/MainDispatcherRule` (מחליף `Dispatchers.Main` ל-`StandardTestDispatcher`).
