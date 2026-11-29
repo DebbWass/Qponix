@@ -1,6 +1,6 @@
 # NEXT_SESSION_PROMPT.md — paste this into a fresh Claude Code session
 
-Continue the **engineering-review remediation** of the Qponix Android app.
+The **engineering-review remediation** of the Qponix Android app is complete (6/6 stages).
 Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-code-review-10b684`
 (branch `claude/cuponssms-code-review-10b684`). **Talk to the user in Hebrew.**
 
@@ -9,9 +9,9 @@ Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-cod
 1. Read `PROJECT_HANDOFF.md` → section "Current effort — Engineering review remediation"
    (stages, approved decisions D1–D18, per-stage history, exact next step).
 2. Read `docs/ENGINEERING_REVIEW.md` (the findings + status table at the top).
-3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 5: …".
+3. `git status` and `git log --oneline -10` — the last commit should be "Review stage 6: …".
 4. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug lint`
-   Expected: **247/247** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
+   Expected: **251/251** tests, `assembleDebug` SUCCESS, lint **0 errors** (47 warnings).
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -22,8 +22,9 @@ Work in the git worktree `D:\AI_Agents\CuponsSMS\.claude\worktrees\cuponssms-cod
 - Stage 3 (permissions, notifications, ingestion) ✅ complete and committed.
 - Stage 4 (SMS parser accuracy) ✅ complete and committed.
 - Stage 5 (home, detail navigation, statistics) ✅ complete and committed.
-- **Next: Stage 6 — Room schema export, real v1/v2 upgrade verification, final docs** (see "Exact next step"
-  in `PROJECT_HANDOFF.md`). This is the last stage.
+- Stage 6 (Room schema export, v1/v2 upgrade verification, final docs) ✅ complete and committed.
+- **The engineering-review remediation is COMPLETE.** Do not repeat it. Remaining: the device Manual QA
+  checklist in `PROJECT_HANDOFF.md`, and — only if the user asks — push the branch / open a PR to `main`.
 
 ## Rules
 

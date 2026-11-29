@@ -4,6 +4,18 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+## [1.4] — 2026-11-29 — Engineering review remediation
+
+All six stages of `docs/ENGINEERING_REVIEW.md` are implemented (251 JVM tests, lint 0 errors).
+Device-level checks that cannot run in the JVM suite are listed in `PROJECT_HANDOFF.md` → "Manual QA".
+
+### Added — Engineering review, stage 6: upgrade verification (2026-11-29)
+- Room schema export configured (`app/schemas/com.cupons.sms.data.db.AppDatabase/3.json`, committed).
+- `RoomUpgradeTest`: real version 1 and version 2 database files (coupons + usage logs) are opened through Room
+  with the migrations and schema validation; data survives; a missing migration path fails loudly; the committed
+  schema must match the entities.
+- Final documentation pass (README, TECH_SPEC 1.4, TESTING, CLAUDE.md, review status).
+
 ### Fixed — Engineering review, stage 5: home, detail navigation & statistics (2026-11-29)
 - **Lists show every record by database identity** — coupons that share a code (e.g. two merchants) are no longer
   hidden, in any tab including Deleted; the detail swipe follows the visible tab, search and sort.

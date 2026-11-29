@@ -32,7 +32,7 @@ lint **0 errors, 47 warnings**.
 | 3 | Permissions, notifications, ingestion | ✅ COMPLETE (2026-11-26) — 213/213, lint 0/47, APK builds |
 | 4 | SMS parser accuracy | ✅ COMPLETE (2026-11-29) — 233/233, lint 0/47, APK builds |
 | 5 | Home, detail navigation, statistics | ✅ COMPLETE (2026-11-29) — 247/247, lint 0/47, APK builds |
-| 6 | Room schema export + upgrade verification + final docs | ⏳ NEXT |
+| 6 | Room schema export + upgrade verification + final docs | ✅ COMPLETE (2026-11-29) — 251/251, lint 0/47, APK builds |
 
 ### Decisions (approved by user, 2026-11-26)
 - **D1 — Balance increase** → "correction entry": `usage_log` row with `amount_used = 0`,
@@ -161,6 +161,18 @@ lint **0 errors, 47 warnings**.
   `HomeViewModelTest` 8→11, `AddCouponViewModelTest` 9→11. **Updated old-behavior test:**
   "duplicate codes are deduplicated" → "coupons sharing a code stay individually visible".
 
+### Stage 6 — Upgrade verification + final docs ✅ (2026-11-29)
+- `app/build.gradle.kts`: `ksp { arg("room.schemaLocation", "$projectDir/schemas") }`; committed
+  `app/schemas/com.cupons.sms.data.db.AppDatabase/3.json` (identity hash 6b30c39c…).
+- New `RoomUpgradeTest` (4): real v1 and fresh-install v2 DB files (DDL = exported v3 minus later columns,
+  incl. `usage_log` + FK + indices + `room_master_table`) opened via `Room.databaseBuilder` + migrations;
+  Room's schema validation passes; coupons (casing, balance, raw body, currency, used/deleted flags) and
+  usage logs survive; DB writable afterwards; missing 2→3 migration throws; schema JSON hash == entities.
+- Clean verification: `clean testDebugUnitTest assembleDebug lint compileDebugAndroidTestKotlin` →
+  251/251, APK built, lint 0 errors / 47 warnings.
+- Final docs: README (features, permissions, privacy, 251 tests), TECH_SPEC 1.4 (DB schema policy, security,
+  phases), TESTING (+ RoomUpgradeTest, schema/parser rules), CHANGELOG `[1.4]`, CLAUDE.md, review status table.
+
 ### Manual QA still required (cannot run in JVM suite)
 - Stage 1: on a device — edit balance + expiry together, rapid double-tap on Save, rotate while the dialog
   is open, Restore from the detail screen, TalkBack labels on the new banner/Restore button.
@@ -180,15 +192,12 @@ lint **0 errors, 47 warnings**.
   statistics with ₪ and $ coupons; tap "open site" with an invalid stored URL / with no browser installed.
 
 ### Exact next step
-Stage 6 (verify upgrades + final docs) — no product decisions expected:
-1. Configure Room schema export (`ksp { arg("room.schemaLocation", "$projectDir/schemas") }`), generate and
-   commit `app/schemas/com.cupons.sms.data.db.AppDatabase/3.json`; add `sourceSets` test assets for
-   `MigrationTestHelper` if used.
-2. Open representative **v1 and v2 databases through Room** (`Room.databaseBuilder` + `addMigrations` on a
-   file created with the real v1/v2 DDL incl. usage_log rows) and assert coupons and usage logs survive, plus
-   `validateMigration` against the exported v3 schema.
-3. Full verification run, then final docs: README, TECH_SPEC (status), TESTING, CHANGELOG release section,
-   ENGINEERING_REVIEW status = all done + remaining manual-QA list, PROJECT_HANDOFF / NEXT_SESSION_PROMPT.
+**All six review stages are complete.** Nothing is left in a broken state. Remaining work (user's choice):
+1. Run the **Manual QA** checklist above on real devices (API 28, API 33+/34+, WhatsApp + Business).
+2. Decide on pushing branch `claude/cuponssms-code-review-10b684` and opening a PR to `main` (not done — the
+   user asked for local commits only). An untracked `AGENTS.md` in the worktree was not created by this effort
+   and is intentionally left uncommitted.
+3. Optional, not part of the review: CI workflow, release signing, the deferred items in TECH_SPEC §10.
 
 ---
 

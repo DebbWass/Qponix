@@ -60,8 +60,11 @@ Parser changes must start with regression tests in `SmsParserRegressionTest`.
 
 ## Database
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).
+Schemas are exported to `app/schemas/` and committed; any entity change needs a version bump, a migration,
+the new schema JSON, and an extended `RoomUpgradeTest`.
 Soft delete — coupons are never physically deleted; `is_deleted = 1` moves them to "Deleted" tab.
-Cross-DAO writes (`updateBalance`, `markAsUsed`) run inside `db.withTransaction {}`.
+Cross-DAO writes (`editDetails`, `markAsUsed`, backup restore) run inside `db.withTransaction {}`.
+Coupon actions follow the state policy in `Coupon.state` / `canEdit` / `canRestore` (enforced in the repository).
 Content dedup: `insertCoupon` rejects an SMS/WhatsApp-sourced coupon (`smsId != null`) when a coupon
 with the same `sender` + `coupon_code` (case-insensitive) was received within ±24h — including deleted
 ones — checked and inserted in one transaction (real-time vs inbox scan vs WhatsApp re-posts). Manual

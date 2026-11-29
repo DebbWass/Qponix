@@ -11,10 +11,14 @@
 | 3 | Permissions, notifications, and message ingestion | ✅ Done — 213/213 JVM tests, lint 0 errors | 2026-11-26 |
 | 4 | SMS parser accuracy | ✅ Done — 233/233 JVM tests, lint 0 errors | 2026-11-29 |
 | 5 | Home, detail navigation, and statistics | ✅ Done — 247/247 JVM tests, lint 0 errors (pending-list item fixed in stage 3) | 2026-11-29 |
-| 6 | Room schema export, upgrade verification, docs | ⏳ Next | |
+| 6 | Room schema export, upgrade verification, docs | ✅ Done — 251/251 JVM tests, lint 0 errors | 2026-11-29 |
 
-Device-level verification items (API 28 / 33+, WhatsApp on a real device, TalkBack, rotation) cannot run in
-the JVM suite and are tracked in `PROJECT_HANDOFF.md` as manual QA.
+All code changes from this review are implemented and covered by JVM tests. What remains is **device-level
+verification** (delivery step 5), which cannot run in the JVM suite: API 28 and API 34+ export, API 33+
+notification permission on a clean install, the real distribution route for SMS / accessibility permissions,
+WhatsApp and WhatsApp Business on a real device, concurrent real-time + inbox intake, detail paging, Hebrew RTL
+with mixed-direction codes, TalkBack, larger text, and rotation / process recreation. The checklist per stage is in
+`PROJECT_HANDOFF.md` → "Manual QA still required".
 
 ## Executive summary
 

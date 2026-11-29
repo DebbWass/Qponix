@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**247 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**251 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -36,6 +36,7 @@
 | `util/InputParsingTest` (7) | JUnit | סכום/תאריך: ריק מול תקין מול לא-תקין, 31/04, 29/02, תוקף Remove/Unchanged/Set |
 | `data/db/UsageLogDaoTest` (5) | Robolectric + Room | אגרגציות, FK CASCADE |
 | `data/db/MigrationTest` (4) | Robolectric | סכימת v1 ידנית → מיגרציה 1→2→3 + שרידות נתונים |
+| `data/db/RoomUpgradeTest` (4) | Robolectric + Room | קובצי DB אמיתיים v1 ו-v2 (קופונים + usage_log) נפתחים דרך Room עם המיגרציות ואימות הסכמה; נתיב מיגרציה חסר נכשל; `app/schemas/.../3.json` תואם את הישויות |
 | `data/prefs/AppPreferencesTest` (8) | Robolectric + DataStore | הוספה/הסרה אטומית, ניקוי פסיקים, IDs שנדחו, ברירות מחדל |
 | `util/BackupRoundTripTest` (19) | Robolectric + Room | round-trip v3 + מיפוי יומן, היקף snapshot (מחוקים/ממתינים), השמטת טקסט הודעות, תאימות v1/v2 (יומן יתום), אימות מלא לפני כתיבה (רשומה אחרונה פגומה / טיפוס שגוי), rollback + ניסיון חוזר, שחזור כפול אידמפוטנטי (כולל ידניים), כתיבה ל-URI של SAF והצלחה/כישלון של חותמת הגיבוי |
 | `privacy/PrivacyTest` (6) | Robolectric + ShadowLog | אין קוד/שולח/טקסט הודעה בלוג (parser, ייבוא Inbox, שחזור פגום); `allowBackup=false`; data_extraction_rules מחריג הכול מענן ומהעברה בין מכשירים |
@@ -64,6 +65,9 @@
 | `data/db/CouponDaoTest` | CRUD + Flow queries על in-memory Room (במכשיר) |
 
 ## הנחיות כתיבה
+
+- שינוי בישות Room: להעלות את `version`, להוסיף מיגרציה, לבנות (KSP יוצר `app/schemas/.../<N>.json`) ולשמור את הקובץ בגיט; להרחיב את `RoomUpgradeTest`.
+- שינוי במפענח: להוסיף קודם בדיקת רגרסיה ל-`SmsParserRegressionTest`, לראות אותה נכשלת, ורק אז לשנות patterns.
 
 - כל בדיקה דטרמיניסטית וניתנת להרצה חוזרת; מסד ה-Room הוא in-memory ונסגר ב-`@After`.
 - בדיקות DataStore מאפסות מצב ב-`@Before` (Robolectric משתף קובץ בין בדיקות באותה מחלקה).

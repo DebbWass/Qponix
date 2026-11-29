@@ -1,6 +1,6 @@
 # Qponix (CuponsSMS) — Technical Specification & Architecture
-**Version:** 1.4-dev  
-**Updated:** 2026-11-26  
+**Version:** 1.4  
+**Updated:** 2026-11-29  
 **Stack:** Kotlin · Jetpack Compose · Room · Hilt · MVVM · Coroutines/Flow
 
 ---
@@ -12,6 +12,7 @@
 | 1.0 | 2026-04-09 | גרסה ראשונה |
 | 1.1 | 2026-04-09 | הוספת: settings, notifications, keywords, pending coupons, statistics, WhatsApp service |
 | 1.2 | 2026-04-16 | ניווט Swipe — HorizontalPager + AssistedInject per-page ViewModels |
+| 1.4 | 2026-11-29 | סקירה הנדסית — שלב 6: ייצוא סכמת Room (`app/schemas/.../3.json`), אימות שדרוג DB אמיתי v1/v2 דרך Room, תיעוד סופי. כל 6 השלבים הושלמו |
 | 1.4-dev | 2026-11-29 | סקירה הנדסית — שלב 5: רשימות לפי זהות DB (ללא הסתרה לפי קוד), מעבר טאבים לפי זמן (ON_RESUME + טיימר למעבר הבא), סטטיסטיקה לפי מטבע וספירות לפי כללי הטאבים, אימות ופתיחה בטוחה של קישורים |
 | 1.4-dev | 2026-11-29 | סקירה הנדסית — שלב 4: ראיה אמינה לקוד (stopwords, תחיליות URL, תווית מפורשת), שמירת אותיות מקורית, תאריכים קפדניים (ISO, הנפקה ≠ תפוגה, אימות לוח שנה), סכום+מטבע מאותו token, ריבוי סכומים → ממתין |
 | 1.4-dev | 2026-11-26 | סקירה הנדסית — שלב 3: בקשת POST_NOTIFICATIONS + מצב אפקטיבי, שני מתגי התראות, מדיניות ממתינים, WhatsApp callback סינכרוני, MessageIngestor משותף, dedup אטומי ±24h, מצב READ/RECEIVE_SMS נפרד, סריקה על IO עם ביטול |
@@ -145,7 +146,7 @@ app/src/main/java/com/cupons/sms/
 | `created_at` | INTEGER NOT NULL | Unix timestamp ms |
 | `updated_at` | INTEGER NOT NULL | Unix timestamp ms |
 
-> **גרסת DB:** 3. מיגרציה 1→2 הוסיפה `is_deleted`; מיגרציה 2→3 הוסיפה `confidence` (DEFAULT 0.5) ו-`is_pending`. שתי המיגרציות מכוסות בבדיקה (`MigrationTest`).
+> **גרסת DB:** 3. מיגרציה 1→2 הוסיפה `is_deleted`; מיגרציה 2→3 הוסיפה `confidence` (DEFAULT 0.5) ו-`is_pending`. הסכמה מיוצאת ל-`app/schemas/com.cupons.sms.data.db.AppDatabase/3.json` (`ksp room.schemaLocation`) ונשמרת בגיט — **כל שינוי ישות מחייב העלאת גרסה, מיגרציה וקובץ סכמה חדש** (`RoomUpgradeTest` נכשל אם הקובץ לא עדכני). `MigrationTest` בודק את צעדי המיגרציה; `RoomUpgradeTest` פותח קובצי DB אמיתיים בגרסה 1 ו-2 (כולל `usage_log`) דרך Room עם אימות הסכמה, ומוודא שקופונים ויומן שימוש שורדים ושנתיב מיגרציה חסר נכשל בקול (אין destructive fallback).
 
 > **מניעת כפילויות תוכן:** בנוסף לאינדקס הייחודי על `sms_id`, `insertCoupon` דוחה קופון ממקור SMS/WhatsApp (`sms_id != null`) אם כבר קיים קופון לא-מחוק עם אותו `coupon_code` + `sender` (`countByCodeAndSender`). זאת מכיוון שאותה הודעה מקבלת `sms_id` שונה בזמן-אמת (סינתטי) לעומת סריקת ה-Inbox (מזהה ה-Provider). קופונים ידניים (`sms_id == null`) פטורים.
 
@@ -378,7 +379,8 @@ implementation("androidx.work:work-runtime-ktx:2.9.1")
 
 1. **Local-only storage** — אין שרת, אין סנכרון ענן. כל הנתונים ב-SQLite מקומי.
 2. **SMS Permission Justification** — טקסט מובנה ל-Google Play לתיאור השימוש.
-3. **No sensitive logging** — קודי קופון לא יכתבו ל-Logcat ב-release build.
+3. **No sensitive logging** — אין טקסט הודעה, שולח, מילת מפתח או קוד מימוש ב-Logcat, גם ב-debug (`PrivacyTest`).
+6. **No system backup** — `allowBackup=false` + `backup_rules` / `data_extraction_rules` מחריגים הכול מענן ומהעברה בין מכשירים; התראות במסך נעול ללא קוד.
 4. **ProGuard** — כיסוי מלא ב-release build עם `isMinifyEnabled = true`.
 5. **Keystore never committed** — `.jks` ו-`keystore.properties` ב-.gitignore.
 
@@ -420,11 +422,20 @@ implementation("androidx.work:work-runtime-ktx:2.9.1")
 - [x] מיגרציה ל-Gradle version catalog
 - [x] מערך בדיקות JVM מקיף (111 בדיקות; Robolectric + MockK + Turbine)
 
-### Phase 5 — Future (v1.4+)
+### Phase 5 — Engineering review remediation (v1.4) ✅ Complete
+- [x] שלב 1: עריכת יתרה+תוקף אטומית, מדיניות מצבים, שמירת אגורות, אימות קלט (§3.1)
+- [x] שלב 2: גיבוי v3 + שחזור אטומי ואידמפוטנטי, SAF, חסימת Auto Backup, ניקוי לוגים (§4b)
+- [x] שלב 3: הרשאת התראות ומצב אפקטיבי, מדיניות ממתינים, WhatsApp callback, dedup אטומי ±24h (§4c)
+- [x] שלב 4: דיוק המפענח — קוד אמין, אותיות, תאריכים, סכום+מטבע (§4.2b)
+- [x] שלב 5: רשימות לפי זהות, טאבים לפי זמן, סטטיסטיקה לפי מטבע, קישורים בטוחים (§4d)
+- [x] שלב 6: ייצוא סכמת Room ואימות שדרוג v1/v2 (§3)
+- [x] 251 בדיקות JVM
+
+### Phase 6 — Future
 - [ ] Home screen widget (balance reminder)
 - [ ] CSV export
-- [ ] Backup to Google Drive (opt-in) — הפרפרנס `driveBackupEnabled`/`backupFrequency` קיימים אך עדיין ללא Worker
 - [ ] Barcode / QR code display
+- (גיבוי אוטומטי ל-Google Drive בוטל — האפליקציה מקומית בלבד)
 
 ---
 

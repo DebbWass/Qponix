@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// סכמות Room מיוצאות ונשמרות בגיט (app/schemas/<db>/<version>.json) — בסיס לבדיקות מיגרציה עתידיות
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.cupons.sms"
     compileSdk = 35
