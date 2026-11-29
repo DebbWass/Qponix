@@ -4,6 +4,18 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Changed — Coupons without an expiry date expire after one year (2026-11-29)
+- A coupon with no known expiry date is now treated as **expired one calendar year after it was received**
+  (`ExpiryRules.implicitExpiry` / `effectiveExpiry`). An explicit expiry date always takes precedence — adding a
+  future date to such a coupon makes it valid again.
+- Applies everywhere the shared rule is used: home tabs (moves to "פגי תוקף", also while the screen is open via the
+  boundary timer), the "פג תוקף" card label, `Coupon.state`, and statistics (expired count + value lost).
+- "Expiring soon" and expiry reminders still use explicit dates only (no date to show).
+- Detail screen shows "תוקף: פג — עברה שנה מהקבלה" for such coupons.
+- Tests: new `ExpiryRulesTest` (5); `CouponTest` +2. **Updated fixtures:** `CouponTest`, `HomeViewModelTest` and
+  `StatisticsViewModelTest` used `receivedAt` ≈ 1970, which the new rule makes expired; they now use recent
+  receipt times and also assert the one-year case. 258 JVM tests.
+
 ## [1.4] — 2026-11-29 — Engineering review remediation
 
 All six stages of `docs/ENGINEERING_REVIEW.md` are implemented (251 JVM tests, lint 0 errors).

@@ -285,7 +285,7 @@ ParsedSmsData object
 ## 4d. מסך הבית, ניווט וסטטיסטיקה (סקירה — שלב 5)
 
 - **זהות רשומה:** כל הטאבים (כולל "נמחקו") מציגים כל קופון לפי ה-id שלו — `distinctBy(code)` הוסר. שני עסקים עם אותו קוד נשארים גלויים, ניתנים לעריכה ולשחזור. כפילויות אמיתיות נחסמות בקליטה (§4c). החיפוש והמיון חלים גם על "נמחקו", ורשימת ה-swipe במסך הפרטים היא בדיוק הרשימה הגלויה בטאב.
-- **מצב לפי זמן:** `domain/model/ExpiryRules` הוא מקור האמת (פג = `expiresAt < now`; פג בקרוב = לא פג ו-`≤ now + daysBefore`). `HomeViewModel` מחזיק `_now` מ-`AppClock` מוזרק; מתעדכן ב-ON_RESUME ובטיימר יחיד שמתעורר במעבר הבא (`ExpiryRules.nextBoundary`) — בלי polling. `Coupon.isExpired` משתמש באותו כלל.
+- **מצב לפי זמן:** `domain/model/ExpiryRules` הוא מקור האמת (תפוגה אפקטיבית = `expiresAt`, ואם אין — `receivedAt` + שנה קלנדרית; פג = תפוגה אפקטיבית `< now`; פג בקרוב = לפי `expiresAt` מפורש בלבד, לא פג ו-`≤ now + daysBefore`). `HomeViewModel` מחזיק `_now` מ-`AppClock` מוזרק; מתעדכן ב-ON_RESUME ובטיימר יחיד שמתעורר במעבר הבא (`ExpiryRules.nextBoundary`) — בלי polling. `Coupon.isExpired` משתמש באותו כלל.
 - **סטטיסטיקה:** סכומים לפי מטבע (`getTotalUsedByCurrency`, `getMonthlyUsageByCurrency`), מוצגים כ-"₪350 · $40" (`Money.formatTotals`) — ללא המרה. ספירות: פעילים / פגי תוקף לפי `ExpiryRules` על קופונים "חיים" (לא ממומשים, לא נמחקו, לא ממתינים); "ערך שנאבד" לפי מטבע מאותם קופונים פגי תוקף. השאילתות הישנות שחיברו מטבעות הוסרו.
 - **קישורים:** `util/SafeUrl` — רק http/https עם host; כתובת ידנית בלי scheme מקבלת `https://`; קלט לא תקין בהוספה ידנית = שגיאת שדה. הפתיחה (`SafeUrl.open`) בודקת שוב, מוסיפה `CATEGORY_BROWSABLE`, ומחזירה false (Toast) כשאין אפליקציה מתאימה — גם לכתובות ששוחזרו מגיבוי.
 
