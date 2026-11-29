@@ -5,10 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.util.DateUtils
 import com.cupons.sms.util.InputParsing
+import com.cupons.sms.util.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -37,11 +39,11 @@ class AddCouponViewModel @Inject constructor(
     var notes         by mutableStateOf("")   ; private set
 
     // ─── Validation & Status ───
-    var couponCodeError by mutableStateOf<String?>(null) ; private set
-    var amountError     by mutableStateOf<String?>(null) ; private set
-    var expiryError     by mutableStateOf<String?>(null) ; private set
-    var websiteUrlError by mutableStateOf<String?>(null) ; private set
-    var saveError       by mutableStateOf<String?>(null) ; private set
+    var couponCodeError by mutableStateOf<UiText?>(null) ; private set
+    var amountError     by mutableStateOf<UiText?>(null) ; private set
+    var expiryError     by mutableStateOf<UiText?>(null) ; private set
+    var websiteUrlError by mutableStateOf<UiText?>(null) ; private set
+    var saveError       by mutableStateOf<UiText?>(null) ; private set
     var isSaving        by mutableStateOf(false)          ; private set
     var isSaved         by mutableStateOf(false)          ; private set
 
@@ -60,27 +62,27 @@ class AddCouponViewModel @Inject constructor(
         saveError = null
 
         // אימות לפי שדה — קלט אופציונלי לא-ריק ולא תקין הוא שגיאה (לא נבלע בשקט)
-        if (couponCode.isBlank()) couponCodeError = "קוד הקופון הוא שדה חובה"
+        if (couponCode.isBlank()) couponCodeError = UiText.res(R.string.add_error_code_required)
         val amountDouble: Double? = when (val a = InputParsing.parseMoney(amount)) {
             InputParsing.MoneyInput.Empty    -> null
             is InputParsing.MoneyInput.Valid -> a.value
-            InputParsing.MoneyInput.Invalid  -> { amountError = "סכום לא תקין (לדוגמה 99.95)"; null }
+            InputParsing.MoneyInput.Invalid  -> { amountError = UiText.res(R.string.error_invalid_amount); null }
         }
         val expiry: Long? = when (val d = InputParsing.parseOptionalDate(expiryDate)) {
             InputParsing.OptionalDateInput.Empty    -> null
             is InputParsing.OptionalDateInput.Valid -> d.millis
-            InputParsing.OptionalDateInput.Invalid  -> { expiryError = "תאריך לא תקין (DD/MM/YYYY)"; null }
+            InputParsing.OptionalDateInput.Invalid  -> { expiryError = UiText.res(R.string.error_invalid_date); null }
         }
         // כתובת אופציונלית: ריקה מותרת; אחרת רק http/https (בלי scheme → https://)
         val normalizedUrl: String? = if (websiteUrl.isBlank()) null else
             com.cupons.sms.util.SafeUrl.normalize(websiteUrl)
-                ?: run { websiteUrlError = "כתובת לא תקינה (לדוגמה shop.co.il)"; null }
+                ?: run { websiteUrlError = UiText.res(R.string.add_error_invalid_url); null }
         if (couponCodeError != null || amountError != null || expiryError != null || websiteUrlError != null) return
 
         val coupon = Coupon(
             id               = 0,
             smsId            = null,
-            sender           = merchantName.ifBlank { "ידני" },
+            sender           = merchantName.ifBlank { Coupon.MANUAL_SENDER },
             rawSmsBody       = null,
             couponCode       = couponCode.trim(),
             originalAmount   = amountDouble,
@@ -103,13 +105,13 @@ class AddCouponViewModel @Inject constructor(
                 if (id > 0) {
                     isSaved = true
                 } else {
-                    saveError = "השמירה נכשלה — נסה שוב"
+                    saveError = UiText.res(R.string.add_error_save_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // הערכים שהוזנו נשארים בטופס
-                saveError = "השמירה נכשלה — נסה שוב"
+                saveError = UiText.res(R.string.add_error_save_failed)
             } finally {
                 isSaving = false
             }

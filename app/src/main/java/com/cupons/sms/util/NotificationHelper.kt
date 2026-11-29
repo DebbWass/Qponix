@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.cupons.sms.R
 import com.cupons.sms.ui.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -62,20 +63,20 @@ class NotificationHelper @Inject constructor(
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_EXPIRY,
-                "פקיעת תוקף קופונים",
+                context.getString(R.string.notif_channel_expiry_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "התראה לפני שקופון עומד לפוג"
+                description = context.getString(R.string.notif_channel_expiry_desc)
             }
         )
 
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_NEW,
-                "קופון חדש",
+                context.getString(R.string.notif_channel_new_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "קופון חדש או ממתין לאישור זוהה מהודעת SMS או WhatsApp"
+                description = context.getString(R.string.notif_channel_new_desc)
             }
         )
     }
@@ -96,9 +97,10 @@ class NotificationHelper @Inject constructor(
     }
 
     fun notifyExpiringSoon(couponCode: String, merchantName: String?, daysLeft: Int, notifId: Int) {
-        val merchant = merchantName ?: "קופון"
-        val title    = "קופון עומד לפוג"
-        val text     = "$merchant — קוד: $couponCode יפוג בעוד $daysLeft ימים"
+        val merchant = merchantName ?: context.getString(R.string.notif_expiry_default_merchant)
+        val title    = context.getString(R.string.notif_expiry_title)
+        val days     = context.resources.getQuantityString(R.plurals.days_count, daysLeft, daysLeft)
+        val text     = context.getString(R.string.notif_expiry_text, merchant, couponCode, days)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_EXPIRY)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -110,7 +112,7 @@ class NotificationHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             // במסך נעול — בלי קוד המימוש
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_EXPIRY, title, "קופון יפוג בעוד $daysLeft ימים"))
+            .setPublicVersion(publicVersion(CHANNEL_EXPIRY, title, context.getString(R.string.notif_expiry_public, days)))
             .build()
 
         safeNotify(notifId, notification)
@@ -120,14 +122,14 @@ class NotificationHelper @Inject constructor(
      * התראת קליטה (קופון חדש / ממתין לאישור). במסך נעול מוצגת גרסה ציבורית ללא קוד המימוש.
      */
     fun notifyNewCoupon(couponCode: String, merchantName: String?, notice: NewCouponNotice, notifId: Int) {
-        val merchant = merchantName ?: "שולח לא ידוע"
+        val merchant = merchantName ?: context.getString(R.string.notif_new_default_merchant)
         val title = when (notice) {
-            NewCouponNotice.NEW     -> "קופון חדש!"
-            NewCouponNotice.PENDING -> "קופון ממתין לאישורך"
+            NewCouponNotice.NEW     -> context.getString(R.string.notif_new_title)
+            NewCouponNotice.PENDING -> context.getString(R.string.notif_pending_title)
         }
         val text = when (notice) {
-            NewCouponNotice.NEW     -> "$merchant — קוד: $couponCode"
-            NewCouponNotice.PENDING -> "$merchant — קוד: $couponCode. יש לאשר או לדחות באפליקציה"
+            NewCouponNotice.NEW     -> context.getString(R.string.notif_new_text, merchant, couponCode)
+            NewCouponNotice.PENDING -> context.getString(R.string.notif_pending_text, merchant, couponCode)
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_NEW)
@@ -138,7 +140,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(CHANNEL_NEW, title, "פתח את Qponix לפרטים"))
+            .setPublicVersion(publicVersion(CHANNEL_NEW, title, context.getString(R.string.notif_new_public)))
             .build()
 
         safeNotify(notifId, notification)

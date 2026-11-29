@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**258 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**264 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -55,6 +55,7 @@
 | `ui/screens/statistics/StatisticsViewModelTest` (4) | MockK | סכומים לפי מטבע, ספירות לפי כללי הטאבים (כולל כלל השנה; ממתינים/ממומשים לא נספרים), אפס-נתונים, `Money.formatTotals` |
 | `data/db/StatisticsQueriesTest` (1) | Robolectric + Room | שימוש כולל וחודשי לפי מטבע, רשומות תיקון לא נספרות |
 | `util/SafeUrlTest` (6) | Robolectric | http/https תקינים, השלמת https://, דחיית javascript:/intent:/file:/ריק, אין handler → false, פתיחה תקינה, `ExpiryRules` + המעבר הבא |
+| `util/UiTextTest` (6) | Robolectric (`iw`) | i18n שלב 0: `UiText` נפתר למחרוזות העברית הקודמות, ארגומנטים ו-`UiText` מקונן, צורות רבים בעברית (יום אחד / יומיים / 5 ימים), שגיאת גיבוי עם שם שדה מתורגם, שוויון לפי מזהה משאב |
 | `data/workers/ExpiryNotificationWorkerTest` (3) | Robolectric + work-testing | gating של העדפות, ID התראה יציב |
 
 עזרים: `testutil/MainDispatcherRule` (מחליף `Dispatchers.Main` ל-`StandardTestDispatcher`).

@@ -214,7 +214,10 @@ class CouponRepositoryImpl @Inject constructor(
     // ─── Usage Log ───
 
     companion object {
-        /** קידומת הערה לרשומת "תיקון יתרה" (amountUsed = 0) */
+        /**
+         * קידומת הערה לרשומת "תיקון יתרה" (amountUsed = 0). זהו **נתון** שנשמר ב-usage_log ובגיבויים,
+         * לא טקסט ממשק — אסור לתרגם; בתצוגה בשפה אחרת יש לזהות את הקידומת ולהציג תווית מקומית.
+         */
         const val CORRECTION_PREFIX = "תיקון יתרה"
 
         /** חלון זמן לזיהוי אותה הודעה בין מסלולי קליטה (±24 שעות) */

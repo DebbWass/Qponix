@@ -1,11 +1,14 @@
 package com.cupons.sms.ui.screens.home
 
 import androidx.lifecycle.ViewModel
+import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
+import com.cupons.sms.R
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.ExpiryRules
 import com.cupons.sms.util.AppClock
+import com.cupons.sms.util.UiText
 import com.cupons.sms.domain.repository.CouponRepository
 import com.cupons.sms.domain.usecase.ImportFromSmsUseCase
 import com.cupons.sms.domain.usecase.ImportResult
@@ -262,12 +265,12 @@ class HomeViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) {
                 _uiState.update {
-                    it.copy(isImporting = false, importMessage = "הסריקה בוטלה — קופונים שכבר נשמרו נשארו")
+                    it.copy(isImporting = false, importMessage = UiText.res(R.string.scan_cancelled))
                 }
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isImporting = false, importMessage = "הסריקה נכשלה — לא ניתן לקרוא את ההודעות")
+                    it.copy(isImporting = false, importMessage = UiText.res(R.string.scan_failed))
                 }
             }
         }
@@ -280,30 +283,30 @@ class HomeViewModel @Inject constructor(
 
     /** הרשאת READ_SMS נדחתה בבקשה */
     fun onSmsPermissionDenied() {
-        _uiState.update { it.copy(importMessage = "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה") }
+        _uiState.update { it.copy(importMessage = UiText.res(R.string.scan_permission_denied)) }
     }
 
     /** READ_SMS ניתנה אך RECEIVE_SMS לא — הסריקה עובדת, הקליטה בזמן-אמת כבויה */
     fun onRealtimeSmsPermissionDenied() {
         _uiState.update {
-            it.copy(importMessage = "קליטת SMS בזמן אמת כבויה (אין הרשאה) — ניתן להפעיל בהגדרות")
+            it.copy(importMessage = UiText.res(R.string.scan_realtime_disabled))
         }
     }
 
-    private fun scanMessage(result: ImportResult): String {
+    private fun scanMessage(result: ImportResult): UiText {
+        val pending = result.pendingConfirmation.size
         val found = when {
-            result.imported > 0 && result.pendingConfirmation.isNotEmpty() ->
-                "נמצאו ${result.imported} קופונים חדשים ו-${result.pendingConfirmation.size} ממתינים לאישורך"
-            result.imported > 0 -> "נמצאו ${result.imported} קופונים חדשים ✓"
-            result.pendingConfirmation.isNotEmpty() ->
-                "נמצאו ${result.pendingConfirmation.size} פריטים שממתינים לאישורך"
+            result.imported > 0 && pending > 0 ->
+                UiText.res(R.string.scan_found_new_and_pending, result.imported, pending)
+            result.imported > 0 -> UiText.plural(R.plurals.scan_found_new, result.imported)
+            pending > 0 -> UiText.plural(R.plurals.scan_found_pending, pending)
             else -> null
         }
         return when (result.status) {
-            ScanStatus.PERMISSION_DENIED -> "אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה"
-            ScanStatus.FAILED -> "הסריקה נכשלה — לא ניתן לקרוא את ההודעות"
-            ScanStatus.PARTIAL -> (found ?: "לא נמצאו קופונים חדשים") + " (חלק מההודעות לא נקראו)"
-            ScanStatus.COMPLETE -> found ?: "אין הודעות SMS חדשות עם קופונים"
+            ScanStatus.PERMISSION_DENIED -> UiText.res(R.string.scan_permission_denied)
+            ScanStatus.FAILED -> UiText.res(R.string.scan_failed)
+            ScanStatus.PARTIAL -> UiText.res(R.string.scan_partial, found ?: UiText.res(R.string.scan_found_none))
+            ScanStatus.COMPLETE -> found ?: UiText.res(R.string.scan_no_new_messages)
         }
     }
 
@@ -363,7 +366,7 @@ data class HomeUiState(
     val deletedCoupons: List<Coupon>     = emptyList(),
     val isLoading: Boolean               = true,
     val isImporting: Boolean             = false,
-    val importMessage: String?           = null,
+    val importMessage: UiText?           = null,
     val pendingCoupons: List<Coupon>     = emptyList(),
     // ─── Multi-Select ───
     val isMultiSelectMode: Boolean       = false,
@@ -390,12 +393,12 @@ data class HomeUiState(
 
 // ─── Enums ───
 
-enum class CouponTab(val label: String) {
-    ACTIVE("בתוקף"),
-    EXPIRING_SOON("עומדים לפוג"),
-    EXPIRED("פגי תוקף"),
-    ARCHIVED("ארכיון"),
-    DELETED("נמחקו")
+enum class CouponTab(@StringRes val labelRes: Int) {
+    ACTIVE(R.string.tab_active),
+    EXPIRING_SOON(R.string.tab_expiring_soon),
+    EXPIRED(R.string.tab_expired),
+    ARCHIVED(R.string.tab_archived),
+    DELETED(R.string.tab_deleted)
 }
 
 enum class SortOrder {

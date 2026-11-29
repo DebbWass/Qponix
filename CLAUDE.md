@@ -73,8 +73,13 @@ Real-time intake (SMS + WhatsApp) goes through `data/ingest/MessageIngestor` (pa
 notification per `NewCouponNotificationPolicy`).
 
 ## Language & Locale
-All UI text is in **Hebrew**. RTL layout is enabled in `AndroidManifest.xml`.
-Date format: `dd/MM/yyyy`. Currency default: `₪`.
+All UI text is in **Hebrew** and lives in string resources: `res/values/strings.xml` (shared) and
+`res/values/strings_<area>.xml` (per screen). Never hard-code UI text in Kotlin — composables use
+`stringResource` / `pluralStringResource`; ViewModels and `util/` return `UiText` (`util/UiText.kt`: resource ID +
+args, resolved in the UI), never a resolved `String`. Coupon content (code, sender, message text, currency) and stored
+markers (`Coupon.MANUAL_SENDER`, `CouponRepositoryImpl.CORRECTION_PREFIX`) are data — never translate them.
+RTL is currently forced in `MainActivity`. Date format: `dd/MM/yyyy` (numeric patterns use `Locale.ROOT`).
+Currency default: `₪`. Multi-language plan and decisions: `docs/I18N_ASSESSMENT.md`.
 
 ## Coding Conventions
 - All UI in Jetpack Compose (no XML layouts)

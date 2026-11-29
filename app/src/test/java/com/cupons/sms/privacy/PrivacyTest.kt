@@ -106,7 +106,7 @@ class PrivacyTest {
         val bad = """{"version":3,"coupons":[{"id":1,"sender":"$sender","couponCode":"$code","rawSmsBody":"$fragment"}]}"""
         val result = manager.importFromJson(bad)
         assertNotNull(result.error)
-        assertFalse(result.error!!.contains(code))
+        assertFalse(result.error!!.resolve(ctx).contains(code))
         manager.importFromJson("{ broken $code $fragment")
         assertLogsClean()
     }

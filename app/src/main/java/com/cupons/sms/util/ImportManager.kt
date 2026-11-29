@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.room.withTransaction
+import com.cupons.sms.R
 import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.db.dao.UsageLogDao
@@ -23,7 +24,7 @@ data class ImportResult(
     val skipped       : Int = 0,
     /** רשומות היסטוריית שימוש שנוספו */
     val logsImported  : Int = 0,
-    val error         : String? = null
+    val error         : UiText? = null
 )
 
 /**
@@ -55,14 +56,14 @@ class ImportManager @Inject constructor(
 
     suspend fun importFromUri(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
         val content = try {
-            readLimited(uri) ?: return@withContext ImportResult(error = "לא ניתן לקרוא את הקובץ")
+            readLimited(uri) ?: return@withContext ImportResult(error = UiText.res(R.string.restore_error_read_file))
         } catch (e: CancellationException) {
             throw e
         } catch (e: TooLargeException) {
-            return@withContext ImportResult(error = "הקובץ גדול מדי לגיבוי Qponix")
+            return@withContext ImportResult(error = UiText.res(R.string.restore_error_too_large))
         } catch (e: Exception) {
             Log.e(TAG, "import read failed: ${e.javaClass.simpleName}")
-            return@withContext ImportResult(error = "לא ניתן לקרוא את הקובץ")
+            return@withContext ImportResult(error = UiText.res(R.string.restore_error_read_file))
         }
         importFromJson(content)
     }
@@ -135,7 +136,7 @@ class ImportManager @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "import transaction failed: ${e.javaClass.simpleName}")
-            ImportResult(error = "השחזור נכשל — לא בוצע שינוי בנתונים")
+            ImportResult(error = UiText.res(R.string.restore_error_transaction))
         }
     }
 

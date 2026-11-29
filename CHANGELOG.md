@@ -4,6 +4,16 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Changed — Multi-language groundwork, phase 0: UI strings in resources (2026-11-29)
+- All Hebrew UI text moved from Kotlin into string resources (`res/values/strings*.xml`, Hebrew = default).
+  No visible change except corrected Hebrew plurals ("יום אחד", "יומיים", "נמצא קופון חדש אחד", "פעם אחת").
+- New `util/UiText`: ViewModels and backup/restore utilities return a resource ID + arguments instead of a
+  Hebrew `String`; the UI resolves it. Tests now assert resource IDs (language independent).
+- Notification channel names and texts come from resources.
+- Numeric date formats use `Locale.ROOT`.
+- Stored values stay unchanged (`Coupon.MANUAL_SENDER`, `CORRECTION_PREFIX`, currency) — they are data.
+- Plan and decisions: `docs/I18N_ASSESSMENT.md`. 264 JVM tests (new `UiTextTest`).
+
 ### Changed — Coupons without an expiry date expire after one year (2026-11-29)
 - A coupon with no known expiry date is now treated as **expired one calendar year after it was received**
   (`ExpiryRules.implicitExpiry` / `effectiveExpiry`). An explicit expiry date always takes precedence — adding a

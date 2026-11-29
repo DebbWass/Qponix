@@ -286,7 +286,10 @@ class BackupRoundTripTest {
         // עודכן: importFromJson כבר לא זורק — מחזיר error (וההודעה לא מצטטת את התוכן)
         val result = importManager.importFromJson("{ this is not json SECRET123")
         assertNotNull(result.error)
-        assertFalse(result.error!!.contains("SECRET123"))
+        assertFalse(
+            result.error!!.resolve(ApplicationProvider.getApplicationContext<android.content.Context>())
+                .contains("SECRET123")
+        )
         assertTrue(targetDb.couponDao().getAllActive().isEmpty())
     }
 

@@ -287,6 +287,8 @@ Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offl
 
 ## 5. Phased plan
 
+**Status (29/11/2026): Phase 0 ✅ done** — see "Phase 0 — what was done" below. Next: Phase 0b (Hebrew gender).
+
 | Phase | Scope | User-visible change | Effort |
 | --- | --- | --- | --- |
 | **0 — Foundation** | `UiText`, extract all UI strings to Hebrew `strings.xml`, plurals, error codes in backup utils, localized display of persisted markers, `Locale.ROOT` for numeric dates, tests on resource IDs | None (plus correct "יום אחד / יומיים") | 2–3 days |
@@ -297,6 +299,23 @@ Support `MM/DD` dates without breaking Israeli `DD/MM`. Everything below is offl
 | **4 — Arabic / Russian** | Per language: real samples → tests → lexicon → (optional) UI translation | New language | 1–2 days parsing + 1–2 days UI, each |
 
 Phases 0–1 (UI) and 2–3 (parser) are independent and can be done in either order or in parallel; they touch different files.
+
+### Phase 0 — what was done
+
+- `util/UiText.kt` (`Res` / `Plural` / `Raw`, nested args, `resolve(context)`, `@Composable asString()`).
+- All UI literals moved to `res/values/strings.xml` + `strings_{home,detail,add,settings,keywords_stats,notifications,backup}.xml`
+  (`tools:locale="iw"`); 6 unused legacy strings removed. Remaining Hebrew literals in Kotlin are data only
+  (`₪`, `Coupon.MANUAL_SENDER = "ידני"`, `CORRECTION_PREFIX`) and the parser vocabulary.
+- ViewModels (`Home`, `Detail`, `AddCoupon`, `Settings`) expose `UiText` instead of `String`; `CouponTab` uses
+  `@StringRes labelRes`; `BackupCodec` / `ImportManager` / `ExportManager` return `UiText` errors (field names
+  are their own resources).
+- `NotificationHelper` uses resources (channel names, titles, texts).
+- Plurals fixed: days (יום אחד / יומיים / N ימים), coupon and usage-log counts, scan results, pending title,
+  merchant usage (פעם אחת / פעמיים / N פעמים).
+- Numeric date patterns use `Locale.ROOT` (`DateUtils`, `DateInputField`, Detail, Card, Settings).
+- Not yet: forced RTL is still in `MainActivity` (Phase 1); localized display of the stored markers is only needed
+  once English exists (Phase 1).
+- Tests: 264/264 (new `UiTextTest`, 6); ViewModel tests now assert resource IDs instead of Hebrew text.
 
 ## 6. Recommendation and first step
 

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- מסך ההגדרות (SettingsScreen) -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <string name="settings_title">הגדרות</string>
+
+    <!-- התראות -->
+    <string name="settings_section_notifications">התראות</string>
+    <string name="settings_new_coupon_notifications">התראות על קופון חדש</string>
+    <string name="settings_new_coupon_notifications_sub">כשמתקבל קופון ב-SMS או ב-WhatsApp, כולל קופונים שממתינים לאישורך</string>
+    <string name="settings_expiry_reminders">תזכורות פקיעת תוקף</string>
+    <string name="settings_expiry_reminders_sub">התראה כשקופון מאושר עומד לפוג</string>
+    <string name="settings_days_before">ימים לפני פקיעה</string>
+    <string name="settings_rescan_title">סרוק מחדש תאריכי תפוגה</string>
+    <string name="settings_rescan_sub">מעדכן קופונים שיובאו לפני שיפור זיהוי התאריכים</string>
+    <string name="settings_rescan_button">סרוק מחדש</string>
+    <string name="settings_notif_blocked_permission">חסום: לא ניתנה הרשאה להצגת התראות</string>
+    <string name="settings_notif_blocked_app">חסום: ההתראות של Qponix כבויות בהגדרות המכשיר</string>
+    <string name="settings_notif_blocked_channel">חסום: סוג ההתראה הזה כבוי בהגדרות המכשיר</string>
+
+    <!-- גיבוי -->
+    <string name="settings_section_backup">גיבוי ושחזור</string>
+    <string name="settings_backup_manual">גיבוי ידני לקובץ</string>
+    <string name="settings_backup_description">ייצוא לקובץ JSON במיקום שתבחר, ושחזור ממנו. הקובץ כולל את כל הקופונים (גם ממתינים ומחוקים) ואת היסטוריית השימוש; ההגדרות אינן נכללות. האפליקציה אינה מגבה לענן ואינה מגבה אוטומטית.</string>
+    <string name="settings_last_backup">גיבוי אחרון: %1$s</string>
+    <string name="settings_export_button">ייצא לקובץ</string>
+    <string name="settings_restore_button">שחזר מקובץ</string>
+    <string name="settings_export_dialog_title">מה נשמר בקובץ הגיבוי?</string>
+    <string name="settings_export_dialog_contents">• כל הקופונים — כולל קודי המימוש, יתרות ותאריכים (גם ממתינים ומחוקים)\n• היסטוריית השימוש\n• לא נכללות: הגדרות האפליקציה</string>
+    <string name="settings_export_dialog_warning">הקובץ אינו מוצפן. כל מי שיקבל אותו יוכל לראות את קודי הקופונים — שמור אותו במקום בטוח.</string>
+    <string name="settings_export_include_raw">כלול את טקסט ההודעות המקוריות</string>
+    <string name="settings_export_include_raw_sub">נדרש לסריקה מחדש של תאריכים אחרי שחזור</string>
+    <string name="settings_export_choose_location">בחר מיקום לשמירה</string>
+
+    <!-- הרשאות SMS -->
+    <string name="settings_section_sms">הרשאות SMS</string>
+    <string name="settings_sms_read">סריקת הודעות קיימות</string>
+    <string name="settings_sms_receive">קליטת הודעות חדשות בזמן אמת</string>
+    <string name="settings_sms_blocked_hint">אם הבקשה לא מופיעה — ההרשאה נחסמה. יש לאפשר אותה בהגדרות האפליקציה (בהתקנה מחוץ לחנות ב-Android 13+ ייתכן שצריך קודם לאשר «הגדרות מוגבלות»).</string>
+    <string name="settings_request_permissions">בקש הרשאות</string>
+    <string name="settings_app_settings">הגדרות האפליקציה</string>
+    <string name="settings_permission_granted">מאושר</string>
+    <string name="settings_permission_denied">לא מאושר</string>
+
+    <!-- מילות מפתח / סטטיסטיקות -->
+    <string name="settings_section_keywords">מילות מפתח</string>
+    <string name="settings_manage_keywords">ניהול מילות מפתח</string>
+    <string name="settings_manage_keywords_sub">הוספה/הסרה של מילים לזיהוי קופונים</string>
+    <string name="settings_section_statistics">סטטיסטיקות</string>
+    <string name="settings_view_statistics">צפייה בסטטיסטיקות</string>
+    <string name="settings_view_statistics_sub">חיסכון, קופונים שפגו, בתי עסק פופולריים</string>
+
+    <!-- WhatsApp -->
+    <string name="settings_section_whatsapp" translatable="false">WhatsApp</string>
+    <string name="settings_whatsapp_toggle">קריאת קופונים מ-WhatsApp</string>
+    <string name="settings_whatsapp_toggle_sub">יזהה קופונים בהתראות WhatsApp ו-WhatsApp Business אוטומטית</string>
+    <string name="settings_whatsapp_service_off">שירות הנגישות של Qponix כבוי — קופונים מ-WhatsApp לא ייקלטו</string>
+    <string name="settings_whatsapp_enable">הפעל</string>
+    <string name="settings_whatsapp_howto">כיצד להפעיל:</string>
+    <string name="settings_whatsapp_step1">1. בחר «שירותי נגישות» (Accessibility services)</string>
+    <string name="settings_whatsapp_step2">2. חפש «Qponix» ברשימה</string>
+    <string name="settings_whatsapp_step3">3. הפעל את השירות ואשר «אישור»</string>
+    <string name="settings_whatsapp_step4">4. חזור לאפליקציה — כל קופון שיגיע ב-WhatsApp יזוהה אוטומטית</string>
+</resources>

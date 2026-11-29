@@ -10,7 +10,49 @@ Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hi
 Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — One-year expiry for coupons without a date (2026-11-29) ✅ COMPLETE
+## Current effort — Multi-language support (Hebrew + English), phase 0 (2026-11-29) ✅ PHASE 0 COMPLETE
+
+Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
+(git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).
+Local commits only; no push/PR until the user asks. Full plan, options and risks: `docs/I18N_ASSESSMENT.md`.
+
+**Status:** `testDebugUnitTest` **264/264** · `assembleDebug` SUCCESS · lint 0 errors (41 warnings).
+
+### Decisions (user, 2026-11-29)
+- **I1 — Languages:** Hebrew and English only (UI and message parsing). Arabic/Russian out of scope for now.
+- **I2 — Default UI language:** follow the phone language, for new and existing users (no one-time Hebrew pin).
+  English phones → English UI; any other language → Hebrew (`values/` is Hebrew). Override in Settings.
+- **I3 — Only the UI is translated:** coupon content (code, sender, message text, notes, currency) stays in its
+  original language; parsing is independent of the UI language.
+- **I4 — Hebrew gender:** user-selectable זכר / נקבה / אחר; *אחר* = neutral phrasing. Proposed default: neutral.
+- **I5 — Message dates:** numeric dates day-first by default, plus month-first (US) support via the approved
+  decision ladder + one-tap swap + per-sender memory + optional setting (`docs/I18N_ASSESSMENT.md` §3.3).
+
+### Phase 0 — what changed
+- `util/UiText.kt` (resource ID + args, plural, nested args; `resolve(context)`, `@Composable asString()`).
+- All UI literals → `res/values/strings.xml` + `strings_{home,detail,add,settings,keywords_stats,notifications,backup}.xml`.
+- `Home/Detail/AddCoupon/SettingsViewModel` expose `UiText`; `CouponTab.labelRes`; `BackupCodec`, `ImportManager`,
+  `ExportManager` return `UiText` errors; `NotificationHelper` uses resources.
+- Stored markers named as data: `Coupon.MANUAL_SENDER`, `CouponRepositoryImpl.CORRECTION_PREFIX` (unchanged values).
+- Hebrew plurals fixed (יום אחד / יומיים, counts). Numeric date patterns use `Locale.ROOT`.
+- Tests: new `UiTextTest` (6). **Updated assertions (not behavior regressions):** `HomeViewModelTest`,
+  `SettingsViewModelTest` compare `UiText` resource IDs instead of Hebrew text; `PrivacyTest`,
+  `BackupRoundTripTest` resolve the `UiText` error before checking it does not quote file content.
+- Docs: I18N_ASSESSMENT (status), CHANGELOG, CLAUDE.md (language rules), TECH_SPEC §10, TESTING, README.
+
+### Manual QA (phase 0)
+- On a device in Hebrew: every screen, dialog, snackbar, toast and notification reads as before (except the
+  corrected plurals). Settings slider: "יום אחד" / "יומיים" / "5 ימים".
+
+### Exact next step
+Ask the user before continuing. Next planned phase: **0b — selectable Hebrew gender** (ICU `select` for ~30
+gendered strings, DataStore preference, Settings row), then **1 — English UI** (`values-en`, remove forced RTL,
+AppCompat per-app language + picker, notification locale fix, bidi isolation), then **2 — English messages +
+month-first dates** (regression tests first).
+
+---
+
+## Previous effort — One-year expiry for coupons without a date (2026-11-29) ✅ COMPLETE (merged as PR #3)
 
 Requested by the user: a coupon that has no expiry date and was received more than a year ago is treated as
 expired. Branch `claude/coupons-no-expiry-date-4bd751` (git worktree

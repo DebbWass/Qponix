@@ -3,14 +3,17 @@ package com.cupons.sms.ui.screens.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cupons.sms.R
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.util.ExportManager
 import com.cupons.sms.util.ExportResult
 import com.cupons.sms.util.ImportManager
+import com.cupons.sms.util.ImportResult
 import com.cupons.sms.util.SystemAccess
 import com.cupons.sms.util.SystemStatus
+import com.cupons.sms.util.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.cupons.sms.di.DefaultDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,7 +41,7 @@ data class SettingsUiState(
 data class BackupUiState(
     val isBackingUp  : Boolean = false,
     val isRescanning : Boolean = false,
-    val backupMessage: String? = null
+    val backupMessage: UiText? = null
 )
 
 @HiltViewModel
@@ -119,7 +122,11 @@ class SettingsViewModel @Inject constructor(
                     isBackingUp   = false,
                     backupMessage = when (result) {
                         is ExportResult.Success ->
-                            "הגיבוי נשמר: ${result.coupons} קופונים, ${result.usageLogs} רשומות שימוש"
+                            UiText.res(
+                                R.string.backup_saved,
+                                UiText.plural(R.plurals.coupons_count, result.coupons),
+                                UiText.plural(R.plurals.usage_logs_count, result.usageLogs)
+                            )
                         is ExportResult.Failure -> result.message
                     }
                 )
@@ -129,7 +136,7 @@ class SettingsViewModel @Inject constructor(
 
     /** המשתמש סגר את בורר הקבצים בלי לבחור יעד */
     fun onExportCancelled() {
-        _backupState.update { it.copy(backupMessage = "הייצוא בוטל — לא נשמר קובץ") }
+        _backupState.update { it.copy(backupMessage = UiText.res(R.string.backup_export_cancelled)) }
     }
 
     fun restoreFromFile(uri: Uri) {
@@ -140,12 +147,17 @@ class SettingsViewModel @Inject constructor(
             _backupState.update {
                 it.copy(
                     isBackingUp   = false,
-                    backupMessage = result.error
-                        ?: "שוחזרו ${result.imported} קופונים ו-${result.logsImported} רשומות שימוש" +
-                            if (result.skipped > 0) " (${result.skipped} קיימים דולגו)" else ""
+                    backupMessage = result.error ?: restoreMessage(result)
                 )
             }
         }
+    }
+
+    private fun restoreMessage(result: ImportResult): UiText {
+        val coupons = UiText.plural(R.plurals.coupons_count, result.imported)
+        val logs = UiText.plural(R.plurals.usage_logs_count, result.logsImported)
+        return if (result.skipped > 0) UiText.res(R.string.restore_done_with_skipped, coupons, logs, result.skipped)
+               else UiText.res(R.string.restore_done, coupons, logs)
     }
 
     fun dismissBackupMessage() {
@@ -175,14 +187,14 @@ class SettingsViewModel @Inject constructor(
                     it.copy(
                         isRescanning  = false,
                         backupMessage = if (updated > 0)
-                            "עודכנו $updated קופונים עם תאריך תפוגה ✓"
+                            UiText.plural(R.plurals.rescan_updated, updated)
                         else
-                            "לא נמצאו קופונים לעדכון (${coupons.size} נבדקו)"
+                            UiText.res(R.string.rescan_none, coupons.size)
                     )
                 }
             } catch (e: Exception) {
                 _backupState.update {
-                    it.copy(isRescanning = false, backupMessage = "הסריקה מחדש נכשלה")
+                    it.copy(isRescanning = false, backupMessage = UiText.res(R.string.rescan_failed))
                 }
             }
         }

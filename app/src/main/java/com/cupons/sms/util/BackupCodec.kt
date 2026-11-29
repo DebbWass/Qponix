@@ -1,7 +1,9 @@
 package com.cupons.sms.util
 
+import com.cupons.sms.R
 import com.cupons.sms.data.db.entity.CouponEntity
 import com.cupons.sms.data.db.entity.UsageLogEntity
+import androidx.annotation.StringRes
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -40,7 +42,7 @@ object BackupCodec {
 
     sealed interface DecodeResult {
         data class Success(val payload: Payload) : DecodeResult
-        data class Failure(val message: String) : DecodeResult
+        data class Failure(val message: UiText) : DecodeResult
     }
 
     // ─── Encode ───
@@ -107,34 +109,34 @@ object BackupCodec {
 
     // ─── Decode + validate ───
 
-    private class Invalid(message: String) : Exception(message)
+    private class Invalid(val text: UiText) : Exception()
 
     fun decode(content: String): DecodeResult {
         val root = try {
             JSONObject(content)
         } catch (e: JSONException) {
-            return DecodeResult.Failure("קובץ הגיבוי פגום או אינו קובץ JSON")
+            return DecodeResult.Failure(UiText.res(R.string.restore_error_not_json))
         }
         return try {
             DecodeResult.Success(decodeRoot(root))
         } catch (e: Invalid) {
-            DecodeResult.Failure(e.message ?: "קובץ הגיבוי אינו תקין")
+            DecodeResult.Failure(e.text)
         } catch (e: JSONException) {
-            DecodeResult.Failure("קובץ הגיבוי אינו תקין")
+            DecodeResult.Failure(UiText.res(R.string.restore_error_invalid))
         }
     }
 
     private fun decodeRoot(root: JSONObject): Payload {
         val version = root.optInt("version", 0)
-        if (version !in SUPPORTED_VERSIONS) throw Invalid("פורמט גיבוי לא נתמך (version=$version)")
+        if (version !in SUPPORTED_VERSIONS) throw Invalid(UiText.res(R.string.restore_error_unsupported_version, version))
 
-        val couponsJson = root.optJSONArray("coupons") ?: throw Invalid("בקובץ חסרה רשימת קופונים")
+        val couponsJson = root.optJSONArray("coupons") ?: throw Invalid(UiText.res(R.string.restore_error_missing_coupons))
         val coupons = ArrayList<BackupCoupon>(couponsJson.length())
         val seenIds = HashSet<Long>()
         for (i in 0 until couponsJson.length()) {
-            val obj = couponsJson.optJSONObject(i) ?: throw Invalid(couponError(i, "מבנה"))
+            val obj = couponsJson.optJSONObject(i) ?: throw Invalid(couponError(i, R.string.restore_field_structure))
             val c = decodeCoupon(obj, i)
-            if (c.backupId > 0 && !seenIds.add(c.backupId)) throw Invalid(couponError(i, "מזהה כפול"))
+            if (c.backupId > 0 && !seenIds.add(c.backupId)) throw Invalid(couponError(i, R.string.restore_field_duplicate_id))
             coupons += c
         }
 
@@ -143,12 +145,12 @@ object BackupCodec {
         if (version >= 2) {
             val logsJson = root.opt("usageLogs")
             if (logsJson != null && logsJson != JSONObject.NULL) {
-                if (logsJson !is JSONArray) throw Invalid("רשימת היסטוריית השימוש אינה תקינה")
+                if (logsJson !is JSONArray) throw Invalid(UiText.res(R.string.restore_error_usage_list))
                 for (i in 0 until logsJson.length()) {
-                    val obj = logsJson.optJSONObject(i) ?: throw Invalid(logError(i, "מבנה"))
+                    val obj = logsJson.optJSONObject(i) ?: throw Invalid(logError(i, R.string.restore_field_structure))
                     val log = decodeLog(obj, i)
                     if (log.backupCouponId !in seenIds) {
-                        if (version >= 3) throw Invalid(logError(i, "קופון לא קיים בקובץ"))
+                        if (version >= 3) throw Invalid(logError(i, R.string.restore_field_missing_coupon))
                         orphans++
                         continue
                     }
@@ -160,16 +162,16 @@ object BackupCodec {
     }
 
     private fun decodeCoupon(o: JSONObject, i: Int): BackupCoupon {
-        val code = reqString(o, "couponCode") { couponError(i, "קוד") }
-        if (code.isBlank()) throw Invalid(couponError(i, "קוד ריק"))
-        val sender = reqString(o, "sender") { couponError(i, "שולח") }
-        val receivedAt = reqLong(o, "receivedAt") { couponError(i, "תאריך קבלה") }
-        val createdAt = optLong(o, "createdAt") { couponError(i, "תאריך יצירה") } ?: receivedAt
-        val updatedAt = optLong(o, "updatedAt") { couponError(i, "תאריך עדכון") } ?: createdAt
-        val expiresAt = optLong(o, "expiresAt") { couponError(i, "תאריך תפוגה") }?.takeIf { it > 0 }
-        val original = optMoney(o, "originalAmount") { couponError(i, "סכום") }
-        val remaining = optMoney(o, "remainingBalance") { couponError(i, "יתרה") }
-        val confidence = (optDouble(o, "confidence") { couponError(i, "ביטחון") } ?: 0.5)
+        val code = reqString(o, "couponCode") { couponError(i, R.string.restore_field_code) }
+        if (code.isBlank()) throw Invalid(couponError(i, R.string.restore_field_empty_code))
+        val sender = reqString(o, "sender") { couponError(i, R.string.restore_field_sender) }
+        val receivedAt = reqLong(o, "receivedAt") { couponError(i, R.string.restore_field_received_at) }
+        val createdAt = optLong(o, "createdAt") { couponError(i, R.string.restore_field_created_at) } ?: receivedAt
+        val updatedAt = optLong(o, "updatedAt") { couponError(i, R.string.restore_field_updated_at) } ?: createdAt
+        val expiresAt = optLong(o, "expiresAt") { couponError(i, R.string.restore_field_expires_at) }?.takeIf { it > 0 }
+        val original = optMoney(o, "originalAmount") { couponError(i, R.string.restore_field_amount) }
+        val remaining = optMoney(o, "remainingBalance") { couponError(i, R.string.restore_field_balance) }
+        val confidence = (optDouble(o, "confidence") { couponError(i, R.string.restore_field_confidence) } ?: 0.5)
             .coerceIn(0.0, 1.0).toFloat()
 
         val entity = CouponEntity(
@@ -185,26 +187,26 @@ object BackupCodec {
             websiteUrl       = optString(o, "websiteUrl"),
             receivedAt       = receivedAt,
             expiresAt        = expiresAt,
-            isUsed           = optBool(o, "isUsed") { couponError(i, "סטטוס") },
-            isArchived       = optBool(o, "isArchived") { couponError(i, "סטטוס") },
-            isDeleted        = optBool(o, "isDeleted") { couponError(i, "סטטוס") },
+            isUsed           = optBool(o, "isUsed") { couponError(i, R.string.restore_field_status) },
+            isArchived       = optBool(o, "isArchived") { couponError(i, R.string.restore_field_status) },
+            isDeleted        = optBool(o, "isDeleted") { couponError(i, R.string.restore_field_status) },
             notes            = optString(o, "notes"),
             confidence       = confidence,
-            isPending        = optBool(o, "isPending") { couponError(i, "סטטוס") },
+            isPending        = optBool(o, "isPending") { couponError(i, R.string.restore_field_status) },
             createdAt        = createdAt,
             updatedAt        = updatedAt
         )
-        val backupId = optLong(o, "id") { couponError(i, "מזהה") } ?: 0L
+        val backupId = optLong(o, "id") { couponError(i, R.string.restore_field_id) } ?: 0L
         return BackupCoupon(backupId, entity)
     }
 
     private fun decodeLog(o: JSONObject, i: Int): BackupLog {
-        val couponId = reqLong(o, "couponId") { logError(i, "קופון") }
-        val amount = optMoney(o, "amountUsed") { logError(i, "סכום") }
-            ?: throw Invalid(logError(i, "סכום"))
-        val after = optMoney(o, "balanceAfter") { logError(i, "יתרה") }
-            ?: throw Invalid(logError(i, "יתרה"))
-        val usedAt = reqLong(o, "usedAt") { logError(i, "תאריך") }
+        val couponId = reqLong(o, "couponId") { logError(i, R.string.restore_field_coupon) }
+        val amount = optMoney(o, "amountUsed") { logError(i, R.string.restore_field_amount) }
+            ?: throw Invalid(logError(i, R.string.restore_field_amount))
+        val after = optMoney(o, "balanceAfter") { logError(i, R.string.restore_field_balance) }
+            ?: throw Invalid(logError(i, R.string.restore_field_balance))
+        val usedAt = reqLong(o, "usedAt") { logError(i, R.string.restore_field_date) }
         return BackupLog(
             backupCouponId = couponId,
             entity = UsageLogEntity(
@@ -220,8 +222,10 @@ object BackupCodec {
 
     // ─── typed field readers (null / missing are distinguished from wrong types) ───
 
-    private fun couponError(i: Int, field: String) = "קופון מס' ${i + 1} בקובץ אינו תקין ($field)"
-    private fun logError(i: Int, field: String) = "רשומת שימוש מס' ${i + 1} בקובץ אינה תקינה ($field)"
+    private fun couponError(i: Int, @StringRes field: Int): UiText =
+        UiText.res(R.string.restore_error_coupon, i + 1, UiText.res(field))
+    private fun logError(i: Int, @StringRes field: Int): UiText =
+        UiText.res(R.string.restore_error_log, i + 1, UiText.res(field))
 
     private fun raw(o: JSONObject, key: String): Any? =
         if (!o.has(key) || o.isNull(key)) null else o.get(key)
@@ -233,10 +237,10 @@ object BackupCodec {
             else -> v.toString()
         }
 
-    private inline fun reqString(o: JSONObject, key: String, err: () -> String): String =
+    private inline fun reqString(o: JSONObject, key: String, err: () -> UiText): String =
         raw(o, key) as? String ?: throw Invalid(err())
 
-    private inline fun optLong(o: JSONObject, key: String, err: () -> String): Long? =
+    private inline fun optLong(o: JSONObject, key: String, err: () -> UiText): Long? =
         when (val v = raw(o, key)) {
             null -> null
             is Int -> v.toLong()
@@ -245,20 +249,20 @@ object BackupCodec {
             else -> throw Invalid(err())
         }
 
-    private inline fun reqLong(o: JSONObject, key: String, err: () -> String): Long =
+    private inline fun reqLong(o: JSONObject, key: String, err: () -> UiText): Long =
         optLong(o, key, err) ?: throw Invalid(err())
 
-    private inline fun optDouble(o: JSONObject, key: String, err: () -> String): Double? =
+    private inline fun optDouble(o: JSONObject, key: String, err: () -> UiText): Double? =
         when (val v = raw(o, key)) {
             null -> null
             is Number -> v.toDouble().takeIf { !it.isNaN() && !it.isInfinite() } ?: throw Invalid(err())
             else -> throw Invalid(err())
         }
 
-    private inline fun optMoney(o: JSONObject, key: String, err: () -> String): Double? =
+    private inline fun optMoney(o: JSONObject, key: String, err: () -> UiText): Double? =
         optDouble(o, key, err)?.also { if (it < 0.0) throw Invalid(err()) }
 
-    private inline fun optBool(o: JSONObject, key: String, err: () -> String): Boolean =
+    private inline fun optBool(o: JSONObject, key: String, err: () -> UiText): Boolean =
         when (val v = raw(o, key)) {
             null -> false
             is Boolean -> v

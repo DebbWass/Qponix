@@ -1,5 +1,6 @@
 package com.cupons.sms.ui.screens.settings
 
+import com.cupons.sms.R
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.data.sms.SmsParser
@@ -10,6 +11,7 @@ import com.cupons.sms.util.ImportManager
 import com.cupons.sms.util.NotificationStatus
 import com.cupons.sms.util.SystemAccess
 import com.cupons.sms.util.SystemStatus
+import com.cupons.sms.util.UiText
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -86,18 +88,18 @@ class SettingsViewModelTest {
     fun `cancelled export picker reports cancellation and writes nothing`() = runTest {
         val vm = buildVm()
         vm.onExportCancelled()
-        assertTrue(vm.backupState.value.backupMessage!!.contains("בוטל"))
+        assertEquals(UiText.res(R.string.backup_export_cancelled), vm.backupState.value.backupMessage)
         io.mockk.coVerify(exactly = 0) { exportManager.exportToUri(any(), any()) }
     }
 
     @Test
     fun `export failure message is surfaced`() = runTest {
         val uri = mockk<android.net.Uri>()
-        coEvery { exportManager.exportToUri(uri, false) } returns ExportResult.Failure("כתיבת קובץ הגיבוי נכשלה")
+        coEvery { exportManager.exportToUri(uri, false) } returns ExportResult.Failure(UiText.res(R.string.backup_error_write))
         val vm = buildVm()
         vm.exportTo(uri, includeRawSms = false)
         advanceUntilIdle()
-        assertEquals("כתיבת קובץ הגיבוי נכשלה", vm.backupState.value.backupMessage)
+        assertEquals(UiText.res(R.string.backup_error_write), vm.backupState.value.backupMessage)
         assertFalse(vm.backupState.value.isBackingUp)
     }
 

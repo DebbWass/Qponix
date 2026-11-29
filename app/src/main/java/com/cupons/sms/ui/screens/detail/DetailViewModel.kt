@@ -2,11 +2,13 @@ package com.cupons.sms.ui.screens.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.EditOutcome
 import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.UsageLog
 import com.cupons.sms.domain.repository.CouponRepository
+import com.cupons.sms.util.UiText
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -99,31 +101,31 @@ class DetailViewModel @AssistedInject constructor(
                     EditOutcome.NO_CHANGE -> it.copy(
                         isSaving           = false,
                         editCompletedCount = it.editCompletedCount + 1,
-                        successMessage     = "לא בוצע שינוי"
+                        successMessage     = UiText.res(R.string.detail_msg_no_change)
                     )
                     EditOutcome.NOT_ALLOWED -> it.copy(
                         isSaving  = false,
-                        editError = "לא ניתן לערוך קופון ממומש או מחוק"
+                        editError = UiText.res(R.string.detail_error_not_editable)
                     )
                     EditOutcome.NOT_FOUND -> it.copy(
                         isSaving  = false,
-                        editError = "הקופון לא נמצא"
+                        editError = UiText.res(R.string.detail_error_not_found)
                     )
                     null -> it.copy(
                         isSaving  = false,
-                        editError = "השמירה נכשלה — לא בוצע שינוי. נסה שוב."
+                        editError = UiText.res(R.string.detail_error_save_failed)
                     )
                 }
             }
         }
     }
 
-    private fun buildSuccessMessage(coupon: Coupon?): String {
+    private fun buildSuccessMessage(coupon: Coupon?): UiText {
         val balance = coupon?.displayBalance
         return if (coupon != null && balance != null) {
-            "הפרטים עודכנו — יתרה: ${coupon.formatAmount(balance)}"
+            UiText.res(R.string.detail_msg_updated_balance, coupon.formatAmount(balance))
         } else {
-            "הפרטים עודכנו"
+            UiText.res(R.string.detail_msg_updated)
         }
     }
 
@@ -133,9 +135,9 @@ class DetailViewModel @AssistedInject constructor(
                 EditOutcome.UPDATED -> _uiState.update { it.copy(isMarkedUsed = true) }
                 EditOutcome.NOT_ALLOWED -> {
                     reloadCoupon()
-                    _uiState.update { it.copy(successMessage = "הקופון כבר מומש או נמחק") }
+                    _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_already_closed)) }
                 }
-                else -> _uiState.update { it.copy(successMessage = "הפעולה נכשלה") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_action_failed)) }
             }
         }
     }
@@ -145,7 +147,7 @@ class DetailViewModel @AssistedInject constructor(
             when (runCatchingNonCancel { repository.deleteCoupon(couponId) }) {
                 EditOutcome.UPDATED -> _uiState.update { it.copy(isDeleted = true) }
                 EditOutcome.NOT_ALLOWED -> reloadCoupon()
-                else -> _uiState.update { it.copy(successMessage = "המחיקה נכשלה") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_delete_failed)) }
             }
         }
     }
@@ -156,10 +158,10 @@ class DetailViewModel @AssistedInject constructor(
             when (runCatchingNonCancel { repository.restoreCoupon(couponId) }) {
                 EditOutcome.UPDATED -> {
                     reloadCoupon()
-                    _uiState.update { it.copy(successMessage = "הקופון שוחזר") }
+                    _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_restored)) }
                 }
                 EditOutcome.NOT_ALLOWED -> reloadCoupon()
-                else -> _uiState.update { it.copy(successMessage = "השחזור נכשל") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_restore_failed)) }
             }
         }
     }
@@ -196,11 +198,11 @@ data class DetailUiState(
     val notFound: Boolean = false,
     val isMarkedUsed: Boolean = false,
     val isDeleted: Boolean = false,
-    val successMessage: String? = null,
+    val successMessage: UiText? = null,
     /** שמירת עריכה בתהליך — חוסם לחיצה כפולה */
     val isSaving: Boolean = false,
     /** שגיאת שמירה — הדיאלוג נשאר פתוח עם הערכים שהוזנו */
-    val editError: String? = null,
+    val editError: UiText? = null,
     /** עולה בכל שמירה שהסתיימה בהצלחה — המסך סוגר את הדיאלוג כשהערך משתנה */
     val editCompletedCount: Int = 0
 )

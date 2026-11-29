@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cupons.sms.R
 import com.cupons.sms.util.NotificationHelper
 import com.cupons.sms.util.NotificationStatus
 import com.cupons.sms.ui.theme.*
@@ -74,7 +77,7 @@ fun SettingsScreen(
 
     LaunchedEffect(backupState.backupMessage) {
         backupState.backupMessage?.let {
-            snackbarHost.showSnackbar(it)
+            snackbarHost.showSnackbar(it.resolve(context))
             viewModel.dismissBackupMessage()
         }
     }
@@ -128,12 +131,12 @@ fun SettingsScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "חזרה",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Color.White
                         )
                     }
                     Text(
-                        text       = "הגדרות",
+                        text       = stringResource(R.string.settings_title),
                         fontSize   = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color      = Color.White,
@@ -153,12 +156,12 @@ fun SettingsScreen(
         ) {
 
             // ─── סקשן התראות ───
-            SettingsSection(title = "התראות", icon = Icons.Default.Notifications) {
+            SettingsSection(title = stringResource(R.string.settings_section_notifications), icon = Icons.Default.Notifications) {
 
                 // ─── התראות קופון חדש / ממתין (SMS + WhatsApp) ───
                 SettingsToggleRow(
-                    label   = "התראות על קופון חדש",
-                    subtitle= "כשמתקבל קופון ב-SMS או ב-WhatsApp, כולל קופונים שממתינים לאישורך",
+                    label   = stringResource(R.string.settings_new_coupon_notifications),
+                    subtitle= stringResource(R.string.settings_new_coupon_notifications_sub),
                     checked = uiState.newCouponNotificationsEnabled,
                     onToggle= { enabled ->
                         viewModel.setNewCouponNotificationsEnabled(enabled)
@@ -176,8 +179,8 @@ fun SettingsScreen(
 
                 // ─── תזכורות תפוגה ───
                 SettingsToggleRow(
-                    label   = "תזכורות פקיעת תוקף",
-                    subtitle= "התראה כשקופון מאושר עומד לפוג",
+                    label   = stringResource(R.string.settings_expiry_reminders),
+                    subtitle= stringResource(R.string.settings_expiry_reminders_sub),
                     checked = uiState.notificationsEnabled,
                     onToggle= { enabled ->
                         viewModel.setNotificationsEnabled(enabled)
@@ -201,12 +204,16 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text  = "ימים לפני פקיעה",
+                                text  = stringResource(R.string.settings_days_before),
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text  = "${uiState.notificationDaysBefore} ימים",
+                                text  = pluralStringResource(
+                                    R.plurals.days_count,
+                                    uiState.notificationDaysBefore,
+                                    uiState.notificationDaysBefore
+                                ),
                                 color = PrimaryGreenLight,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -237,13 +244,13 @@ fun SettingsScreen(
                 // ─── סריקה מחדש של תאריכי תפוגה ───
                 Column(modifier = Modifier.padding(top = 10.dp)) {
                     Text(
-                        text     = "סרוק מחדש תאריכי תפוגה",
+                        text     = stringResource(R.string.settings_rescan_title),
                         color    = TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text     = "מעדכן קופונים שיובאו לפני שיפור זיהוי התאריכים",
+                        text     = stringResource(R.string.settings_rescan_sub),
                         color    = TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
@@ -265,26 +272,24 @@ fun SettingsScreen(
                                 modifier = Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Text("סרוק מחדש", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_rescan_button), fontSize = 13.sp)
                     }
                 }
             }
 
             // ─── סקשן גיבוי ───
-            SettingsSection(title = "גיבוי ושחזור", icon = Icons.Default.Backup) {
+            SettingsSection(title = stringResource(R.string.settings_section_backup), icon = Icons.Default.Backup) {
 
                 // תיאור מדויק של היכולת הקיימת — גיבוי ידני לקובץ בלבד, ללא ענן
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Text(
-                        text     = "גיבוי ידני לקובץ",
+                        text     = stringResource(R.string.settings_backup_manual),
                         color    = TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text     = "ייצוא לקובץ JSON במיקום שתבחר, ושחזור ממנו. הקובץ כולל את כל הקופונים " +
-                            "(גם ממתינים ומחוקים) ואת היסטוריית השימוש; ההגדרות אינן נכללות. " +
-                            "האפליקציה אינה מגבה לענן ואינה מגבה אוטומטית.",
+                        text     = stringResource(R.string.settings_backup_description),
                         color    = TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp)
@@ -293,11 +298,11 @@ fun SettingsScreen(
 
                 if (uiState.lastBackupTimestamp > 0L) {
                     val dateStr = remember(uiState.lastBackupTimestamp) {
-                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT)
                             .format(Date(uiState.lastBackupTimestamp))
                     }
                     Text(
-                        text     = "גיבוי אחרון: $dateStr",
+                        text     = stringResource(R.string.settings_last_backup, dateStr),
                         color    = TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
@@ -331,7 +336,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Text("ייצא לקובץ", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_export_button), fontSize = 13.sp)
                     }
 
                     OutlinedButton(
@@ -347,25 +352,24 @@ fun SettingsScreen(
                         Icon(Icons.Default.FileDownload, contentDescription = null,
                             modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("שחזר מקובץ", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_restore_button), fontSize = 13.sp)
                     }
                 }
             }
 
             // ─── סקשן הרשאות SMS — מעקב נפרד לסריקה ולקליטה בזמן-אמת ───
-            SettingsSection(title = "הרשאות SMS", icon = Icons.Default.Sms) {
+            SettingsSection(title = stringResource(R.string.settings_section_sms), icon = Icons.Default.Sms) {
                 PermissionStatusRow(
-                    label   = "סריקת הודעות קיימות",
+                    label   = stringResource(R.string.settings_sms_read),
                     granted = systemStatus.smsReadGranted
                 )
                 PermissionStatusRow(
-                    label   = "קליטת הודעות חדשות בזמן אמת",
+                    label   = stringResource(R.string.settings_sms_receive),
                     granted = systemStatus.smsReceiveGranted
                 )
                 if (!systemStatus.smsReadGranted || !systemStatus.smsReceiveGranted) {
                     Text(
-                        text     = "אם הבקשה לא מופיעה — ההרשאה נחסמה. יש לאפשר אותה בהגדרות האפליקציה " +
-                            "(בהתקנה מחוץ לחנות ב-Android 13+ ייתכן שצריך קודם לאשר «הגדרות מוגבלות»).",
+                        text     = stringResource(R.string.settings_sms_blocked_hint),
                         color    = TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp)
@@ -378,40 +382,40 @@ fun SettingsScreen(
                             smsPermissionLauncher.launch(
                                 arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
                             )
-                        }) { Text("בקש הרשאות", fontSize = 13.sp) }
+                        }) { Text(stringResource(R.string.settings_request_permissions), fontSize = 13.sp) }
                         TextButton(onClick = {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                                     .setData(Uri.fromParts("package", context.packageName, null))
                             )
-                        }) { Text("הגדרות האפליקציה", fontSize = 13.sp) }
+                        }) { Text(stringResource(R.string.settings_app_settings), fontSize = 13.sp) }
                     }
                 }
             }
 
             // ─── סקשן מילות מפתח ───
-            SettingsSection(title = "מילות מפתח", icon = Icons.Default.Tune) {
+            SettingsSection(title = stringResource(R.string.settings_section_keywords), icon = Icons.Default.Tune) {
                 SettingsActionRow(
-                    label    = "ניהול מילות מפתח",
-                    subtitle = "הוספה/הסרה של מילים לזיהוי קופונים",
+                    label    = stringResource(R.string.settings_manage_keywords),
+                    subtitle = stringResource(R.string.settings_manage_keywords_sub),
                     onClick  = onNavigateToKeywords
                 )
             }
 
             // ─── סקשן סטטיסטיקות ───
-            SettingsSection(title = "סטטיסטיקות", icon = Icons.Default.BarChart) {
+            SettingsSection(title = stringResource(R.string.settings_section_statistics), icon = Icons.Default.BarChart) {
                 SettingsActionRow(
-                    label    = "צפייה בסטטיסטיקות",
-                    subtitle = "חיסכון, קופונים שפגו, בתי עסק פופולריים",
+                    label    = stringResource(R.string.settings_view_statistics),
+                    subtitle = stringResource(R.string.settings_view_statistics_sub),
                     onClick  = onNavigateToStats
                 )
             }
 
             // ─── סקשן WhatsApp ───
-            SettingsSection(title = "WhatsApp", icon = Icons.AutoMirrored.Filled.Chat) {
+            SettingsSection(title = stringResource(R.string.settings_section_whatsapp), icon = Icons.AutoMirrored.Filled.Chat) {
                 SettingsToggleRow(
-                    label    = "קריאת קופונים מ-WhatsApp",
-                    subtitle = "יזהה קופונים בהתראות WhatsApp ו-WhatsApp Business אוטומטית",
+                    label    = stringResource(R.string.settings_whatsapp_toggle),
+                    subtitle = stringResource(R.string.settings_whatsapp_toggle_sub),
                     checked  = uiState.whatsappEnabled,
                     onToggle = { enabled ->
                         viewModel.setWhatsappEnabled(enabled)
@@ -433,7 +437,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "שירות הנגישות של Qponix כבוי — קופונים מ-WhatsApp לא ייקלטו",
+                            stringResource(R.string.settings_whatsapp_service_off),
                             color = SecondaryAmber, fontSize = 12.sp, modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = {
@@ -441,24 +445,24 @@ fun SettingsScreen(
                                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
-                        }) { Text("הפעל", fontSize = 12.sp) }
+                        }) { Text(stringResource(R.string.settings_whatsapp_enable), fontSize = 12.sp) }
                     }
                 }
                 if (uiState.whatsappEnabled && !systemStatus.accessibilityServiceEnabled) {
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                     Column(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                         Text(
-                            text  = "כיצד להפעיל:",
+                            text  = stringResource(R.string.settings_whatsapp_howto),
                             color = PrimaryGreenLight,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
                         Spacer(Modifier.height(6.dp))
                         listOf(
-                            "1. בחר «שירותי נגישות» (Accessibility services)",
-                            "2. חפש «Qponix» ברשימה",
-                            "3. הפעל את השירות ואשר «אישור»",
-                            "4. חזור לאפליקציה — כל קופון שיגיע ב-WhatsApp יזוהה אוטומטית"
+                            stringResource(R.string.settings_whatsapp_step1),
+                            stringResource(R.string.settings_whatsapp_step2),
+                            stringResource(R.string.settings_whatsapp_step3),
+                            stringResource(R.string.settings_whatsapp_step4)
                         ).forEach { step ->
                             Row(modifier = Modifier.padding(vertical = 2.dp)) {
                                 Text(step, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
@@ -481,9 +485,9 @@ private fun NotificationStatusNotice(status: NotificationStatus, channelId: Stri
     if (status == NotificationStatus.ENABLED) return
     val context = LocalContext.current
     val text = when (status) {
-        NotificationStatus.PERMISSION_REQUIRED -> "חסום: לא ניתנה הרשאה להצגת התראות"
-        NotificationStatus.APP_DISABLED        -> "חסום: ההתראות של Qponix כבויות בהגדרות המכשיר"
-        NotificationStatus.CHANNEL_DISABLED    -> "חסום: סוג ההתראה הזה כבוי בהגדרות המכשיר"
+        NotificationStatus.PERMISSION_REQUIRED -> stringResource(R.string.settings_notif_blocked_permission)
+        NotificationStatus.APP_DISABLED        -> stringResource(R.string.settings_notif_blocked_app)
+        NotificationStatus.CHANNEL_DISABLED    -> stringResource(R.string.settings_notif_blocked_channel)
         NotificationStatus.ENABLED             -> return
     }
     Row(
@@ -504,7 +508,7 @@ private fun NotificationStatusNotice(status: NotificationStatus, channelId: Stri
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             }
             context.startActivity(intent)
-        }) { Text("פתח הגדרות", fontSize = 12.sp) }
+        }) { Text(stringResource(R.string.action_open_settings), fontSize = 12.sp) }
     }
 }
 
@@ -525,7 +529,7 @@ private fun PermissionStatusRow(label: String, granted: Boolean) {
         Spacer(Modifier.width(8.dp))
         Text(label, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Text(
-            if (granted) "מאושר" else "לא מאושר",
+            stringResource(if (granted) R.string.settings_permission_granted else R.string.settings_permission_denied),
             color    = if (granted) PrimaryGreenLight else SecondaryAmber,
             fontSize = 12.sp
         )
@@ -611,7 +615,7 @@ private fun SettingsActionRow(
         IconButton(onClick = onClick) {
             Icon(
                 Icons.Default.ChevronRight,
-                contentDescription = "כניסה",
+                contentDescription = stringResource(R.string.action_enter),
                 tint = TextSecondary
             )
         }
@@ -631,27 +635,24 @@ private fun ExportDisclosureDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("מה נשמר בקובץ הגיבוי?", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.settings_export_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "• כל הקופונים — כולל קודי המימוש, יתרות ותאריכים (גם ממתינים ומחוקים)\n" +
-                        "• היסטוריית השימוש\n" +
-                        "• לא נכללות: הגדרות האפליקציה",
+                    stringResource(R.string.settings_export_dialog_contents),
                     fontSize = 13.sp
                 )
                 Text(
-                    "הקובץ אינו מוצפן. כל מי שיקבל אותו יוכל לראות את קודי הקופונים — " +
-                        "שמור אותו במקום בטוח.",
+                    stringResource(R.string.settings_export_dialog_warning),
                     fontSize = 12.sp,
                     color    = SecondaryAmber
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeRawSms, onCheckedChange = onIncludeRawSmsChange)
                     Column {
-                        Text("כלול את טקסט ההודעות המקוריות", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_export_include_raw), fontSize = 13.sp)
                         Text(
-                            "נדרש לסריקה מחדש של תאריכים אחרי שחזור",
+                            stringResource(R.string.settings_export_include_raw_sub),
                             fontSize = 11.sp,
                             color    = TextSecondary
                         )
@@ -663,10 +664,10 @@ private fun ExportDisclosureDialog(
             Button(
                 onClick = onContinue,
                 colors  = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
-            ) { Text("בחר מיקום לשמירה") }
+            ) { Text(stringResource(R.string.settings_export_choose_location)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("ביטול") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
