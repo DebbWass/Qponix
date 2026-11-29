@@ -15,14 +15,15 @@ class CouponTest {
         original: Double? = null,
         remaining: Double? = null,
         expires: Long? = null,
-        currency: String = "₪"
+        currency: String = "₪",
+        received: Long = 0L
     ) = Coupon(
         sender = "Test",
         couponCode = "CODE123",
         originalAmount = original,
         remainingBalance = remaining,
         currency = currency,
-        receivedAt = 0L,
+        receivedAt = received,
         expiresAt = expires
     )
 
@@ -67,8 +68,24 @@ class CouponTest {
     }
 
     @Test
-    fun `isExpired false when no expiry`() {
-        assertFalse(coupon(expires = null).isExpired)
+    fun `isExpired false when no expiry and received within the last year`() {
+        val day = 86_400_000L
+        assertFalse(coupon(expires = null, received = System.currentTimeMillis() - 30 * day).isExpired)
+    }
+
+    @Test
+    fun `isExpired true when no expiry and received over a year ago`() {
+        val day = 86_400_000L
+        val c = coupon(expires = null, received = System.currentTimeMillis() - 367 * day)
+        assertTrue(c.isExpired)
+        assertEquals(CouponState.EXPIRED, c.state)
+    }
+
+    @Test
+    fun `explicit future expiry wins over the one-year rule`() {
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        assertFalse(coupon(expires = now + 10 * day, received = now - 500 * day).isExpired)
     }
 
     @Test

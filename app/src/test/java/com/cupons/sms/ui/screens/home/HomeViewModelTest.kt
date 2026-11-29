@@ -43,8 +43,8 @@ class HomeViewModelTest {
     }
     private val day = 86_400_000L
 
-    private fun coupon(id: Long, code: String, expires: Long?) = Coupon(
-        id = id, sender = "S", couponCode = code, receivedAt = id, expiresAt = expires
+    private fun coupon(id: Long, code: String, expires: Long?, received: Long = now - day + id) = Coupon(
+        id = id, sender = "S", couponCode = code, receivedAt = received, expiresAt = expires
     )
 
     private fun buildVm(nonArchived: List<Coupon>): HomeViewModel {
@@ -61,15 +61,17 @@ class HomeViewModelTest {
         val active  = coupon(1, "ACTIVE", now + 10_000_000)
         val expired = coupon(2, "EXPIRED", now - 10_000)
         val noExpiry = coupon(3, "NOEXP", null)
+        // ללא תאריך תפוגה ועברה יותר משנה מהקבלה → פג תוקף
+        val oldNoExpiry = coupon(4, "OLDNOEXP", null, received = now - 400 * day)
 
-        val vm = buildVm(listOf(active, expired, noExpiry))
+        val vm = buildVm(listOf(active, expired, noExpiry, oldNoExpiry))
         vm.uiState.test {
             // מדלגים על ה-emit הראשוני (isLoading=true) עד שהמצב מיושב
             var state = awaitItem()
             while (state.isLoading) state = awaitItem()
 
             assertEquals(setOf("ACTIVE", "NOEXP"), state.activeCoupons.map { it.couponCode }.toSet())
-            assertEquals(listOf("EXPIRED"), state.expiredCoupons.map { it.couponCode })
+            assertEquals(setOf("EXPIRED", "OLDNOEXP"), state.expiredCoupons.map { it.couponCode }.toSet())
             cancelAndIgnoreRemainingEvents()
         }
     }

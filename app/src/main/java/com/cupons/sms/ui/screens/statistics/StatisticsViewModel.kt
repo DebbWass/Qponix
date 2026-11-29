@@ -72,7 +72,7 @@ class StatisticsViewModel @Inject constructor(
 
                     val now  = clock.now()
                     val live = coupons.await().filter { ExpiryRules.isLiveForCounting(it) }
-                    val (expired, active) = live.partition { ExpiryRules.isExpired(it.expiresAt, now) }
+                    val (expired, active) = live.partition { ExpiryRules.isExpired(it, now) }
                     val used = coupons.await().count { (it.isUsed || it.isArchived) && !it.isDeleted }
                     val lost = expired
                         .mapNotNull { c -> c.displayBalance?.takeIf { it > 0 }?.let { c.currency to it } }

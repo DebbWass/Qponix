@@ -391,6 +391,14 @@ private fun MainInfoCard(
                     value      = sdf.format(Date(coupon.expiresAt)),
                     valueColor = if (coupon.isExpired) ErrorRed else TextPrimary
                 )
+            } else if (coupon.isExpired) {
+                // אין תאריך תפוגה — פג לפי כלל השנה מהקבלה (ExpiryRules)
+                InfoRow(
+                    icon       = Icons.Default.Timer,
+                    label      = "תוקף",
+                    value      = "פג — עברה שנה מהקבלה",
+                    valueColor = ErrorRed
+                )
             }
 
             if (!coupon.notes.isNullOrBlank()) {
