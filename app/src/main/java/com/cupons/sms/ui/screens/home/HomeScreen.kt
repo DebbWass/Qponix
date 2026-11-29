@@ -34,6 +34,7 @@ import com.cupons.sms.util.LocalGrammaticalGender
 import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -203,27 +204,35 @@ fun HomeScreen(
                             CouponTab.DELETED       -> uiState.deletedCoupons.size
                         }
                         val isSelected = uiState.selectedTab.ordinal == index
+                        // תוכן חופשי במקום ה-slot "text": ה-slot מוסיף 16dp ריפוד לכל צד, ובחמישה טאבים
+                        // מילה אנגלית אחת ("Expiring", "Deleted") נשברה באמצע. כאן ריפוד מינימלי — כל מילה של התוויות נכנסת בשורה,
+                        // ושבירה לשתי שורות רק בין מילים ("עומדים / לפוג"); מעבר לשתי שורות — "…".
                         Tab(
-                            selected  = isSelected,
-                            onClick   = { viewModel.onTabChange(tab) },
-                            text = {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text       = appStringResource(tab.labelRes),
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize   = 12.sp,
-                                        color      = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f)
-                                    )
-                                    if (count > 0) {
-                                        Text(
-                                            text     = "$count",
-                                            fontSize = 10.sp,
-                                            color    = if (isSelected) PrimaryGreenLight else Color.White.copy(alpha = 0.4f)
-                                        )
-                                    }
-                                }
+                            selected = isSelected,
+                            onClick  = { viewModel.onTabChange(tab) },
+                            modifier = Modifier
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text       = appStringResource(tab.labelRes),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize   = 12.sp,
+                                color      = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f),
+                                textAlign  = TextAlign.Center,
+                                maxLines   = 2,
+                                overflow   = TextOverflow.Ellipsis,
+                                lineHeight = 14.sp
+                            )
+                            if (count > 0) {
+                                Text(
+                                    text     = "$count",
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    color    = if (isSelected) PrimaryGreenLight else Color.White.copy(alpha = 0.4f)
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }

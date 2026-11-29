@@ -26,6 +26,7 @@ All notable changes are documented here. Dates are absolute.
 - Notifications and notification channel names follow the app language (also on Android 8–12).
 - Stored labels "ידני" and "תיקון יתרה" are shown as "Manual" / "Balance correction" in English (data unchanged).
 - App bundles keep both languages (no language split).
+- Fixed: home tab labels broke mid-word in English on narrower phones (e.g. Galaxy S22: "Expirin/g") — the tabs now use minimal padding; found on a real device.
 - New dependency: `androidx.appcompat` 1.7.0 (per-app language on Android 8–12). 286 JVM tests.
 
 ### Added — Selectable Hebrew addressing: male / female / neutral (2026-11-29)
