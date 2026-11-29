@@ -4,6 +4,48 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+### Added — English coupon messages and US-style dates (2026-11-29)
+- Month-first dates: `12/31/2026` is now read as 31 December (was rejected). An ambiguous date like `05/06/2027`
+  is decided by other dates in the message, Hebrew text (always day/month), the sender's remembered order, which
+  reading is a plausible expiry, or a +1 (US/Canada) sender; otherwise day/month as before.
+- Detail screen: for an ambiguous date, "it may be month/day — expires on July 8, 2027" with "Use this date"; the
+  choice is remembered for that sender, so its next messages are read correctly.
+- Settings: "Dates in English messages" — day/month (default) or month/day.
+- English dates in words ("Dec 31, 2026", "31st December 2026", "valid until Jan 5").
+- More English phrasings: "your promo code is X", "promo code X", "gift card code X", eGift; login / security /
+  2FA / delivery messages are ignored; £ amounts.
+- Tests first: 5 regression "pins" + `SmsParserEnglishTest` (19). 315 JVM tests.
+
+### Added — English UI and in-app language choice (2026-11-29)
+- Full English translation (`values-en`). The app follows the phone language by default (English phone → English,
+  any other language → Hebrew); Settings → "תצוגה / Display" → language: Phone language / עברית / English.
+  On Android 13+ the system "App languages" screen works as well.
+- Coupons and messages are never translated: a Hebrew SMS is shown as received, with correct right-to-left reading
+  inside the English screen (and English content inside the Hebrew screen).
+- Layout direction follows the app language (Hebrew RTL, English LTR); previously RTL was forced.
+- Notifications and notification channel names follow the app language (also on Android 8–12).
+- Stored labels "ידני" and "תיקון יתרה" are shown as "Manual" / "Balance correction" in English (data unchanged).
+- App bundles keep both languages (no language split).
+- Fixed: home tab labels broke mid-word in English on narrower phones (e.g. Galaxy S22: "Expirin/g") — the tabs now use minimal padding; found on a real device.
+- New dependency: `androidx.appcompat` 1.7.0 (per-app language on Android 8–12). 286 JVM tests.
+
+### Added — Selectable Hebrew addressing: male / female / neutral (2026-11-29)
+- Settings → "תצוגה" → "פנייה בממשק": זכר / נקבה / אחר (ניטרלי). Default: neutral phrasing. Applies immediately to
+  every screen, message and the new-coupon lock-screen notification text; stored in DataStore.
+- 47 strings that address the user have three forms (ICU `select`); e.g. "שמור" / "שמרי" / "שמירה".
+- Fixed: double spaces around "•" in the Detail screen were collapsed by Android resources.
+- 274 JVM tests (new `GenderedTest`, `GenderedResourcesTest`; `AppPreferencesTest` +1).
+
+### Changed — Multi-language groundwork, phase 0: UI strings in resources (2026-11-29)
+- All Hebrew UI text moved from Kotlin into string resources (`res/values/strings*.xml`, Hebrew = default).
+  No visible change except corrected Hebrew plurals ("יום אחד", "יומיים", "נמצא קופון חדש אחד", "פעם אחת").
+- New `util/UiText`: ViewModels and backup/restore utilities return a resource ID + arguments instead of a
+  Hebrew `String`; the UI resolves it. Tests now assert resource IDs (language independent).
+- Notification channel names and texts come from resources.
+- Numeric date formats use `Locale.ROOT`.
+- Stored values stay unchanged (`Coupon.MANUAL_SENDER`, `CORRECTION_PREFIX`, currency) — they are data.
+- Plan and decisions: `docs/I18N_ASSESSMENT.md`. 264 JVM tests (new `UiTextTest`).
+
 ### Changed — Coupons without an expiry date expire after one year (2026-11-29)
 - A coupon with no known expiry date is now treated as **expired one calendar year after it was received**
   (`ExpiryRules.implicitExpiry` / `effectiveExpiry`). An explicit expiry date always takes precedence — adding a

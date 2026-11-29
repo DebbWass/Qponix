@@ -30,7 +30,7 @@ object DateUtils {
         val year = match.groupValues[3].toInt()
         if (year !in MIN_YEAR..MAX_YEAR) return null
         return try {
-            val sdf = SimpleDateFormat(DATE_PATTERN, Locale.getDefault())
+            val sdf = SimpleDateFormat(DATE_PATTERN, Locale.ROOT)
             sdf.isLenient = false
             val parsed = sdf.parse(trimmed) ?: return null
             Calendar.getInstance().apply {
@@ -49,7 +49,7 @@ object DateUtils {
     fun millisToDateString(millis: Long?): String {
         if (millis == null) return ""
         return try {
-            SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).format(Date(millis))
+            SimpleDateFormat(DATE_PATTERN, Locale.ROOT).format(Date(millis))
         } catch (e: Exception) {
             ""
         }

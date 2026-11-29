@@ -1,6 +1,7 @@
 package com.cupons.sms.ui.screens.home
 
 import app.cash.turbine.test
+import com.cupons.sms.R
 import com.cupons.sms.data.prefs.AppPreferences
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.repository.CouponRepository
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import com.cupons.sms.testutil.MainDispatcherRule
 import com.cupons.sms.util.AppClock
+import com.cupons.sms.util.UiText
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import io.mockk.coEvery
@@ -151,19 +153,22 @@ class HomeViewModelTest {
         val vm = buildVm(emptyList())
         coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.FAILED)
         vm.importFromSms(); advanceUntilIdle()
-        assertTrue(vm.uiState.value.importMessage!!.contains("נכשלה"))
+        assertEquals(UiText.res(R.string.scan_failed), vm.uiState.value.importMessage)
 
         coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.PERMISSION_DENIED)
         vm.importFromSms(); advanceUntilIdle()
-        assertTrue(vm.uiState.value.importMessage!!.contains("הרשאה"))
+        assertEquals(UiText.res(R.string.scan_permission_denied), vm.uiState.value.importMessage)
 
         coEvery { importUseCase.invoke() } returns ImportResult(2, emptyList(), status = ScanStatus.PARTIAL)
         vm.importFromSms(); advanceUntilIdle()
-        assertTrue(vm.uiState.value.importMessage!!.contains("חלק"))
+        assertEquals(
+            UiText.res(R.string.scan_partial, UiText.plural(R.plurals.scan_found_new, 2)),
+            vm.uiState.value.importMessage
+        )
 
         coEvery { importUseCase.invoke() } returns ImportResult(0, emptyList(), status = ScanStatus.COMPLETE)
         vm.importFromSms(); advanceUntilIdle()
-        assertEquals("אין הודעות SMS חדשות עם קופונים", vm.uiState.value.importMessage)
+        assertEquals(UiText.res(R.string.scan_no_new_messages), vm.uiState.value.importMessage)
     }
 
     @Test
@@ -179,7 +184,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isImporting)
-        assertTrue(vm.uiState.value.importMessage!!.contains("בוטלה"))
+        assertEquals(UiText.res(R.string.scan_cancelled), vm.uiState.value.importMessage)
     }
 
     // ─── stage 5: identity, deleted tab, time transitions ───

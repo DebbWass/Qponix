@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- מסך הבית (HomeScreen / HomeViewModel) -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <!-- טאבים -->
+    <string name="tab_active">בתוקף</string>
+    <string name="tab_expiring_soon">עומדים לפוג</string>
+    <string name="tab_expired">פגי תוקף</string>
+    <string name="tab_archived">ארכיון</string>
+    <string name="tab_deleted">נמחקו</string>
+
+    <!-- סרגל עליון / מיון -->
+    <string name="home_sort">מיון</string>
+    <string name="sort_date_desc">תאריך (חדש לישן)</string>
+    <string name="sort_date_asc">תאריך (ישן לחדש)</string>
+    <string name="sort_amount_desc">סכום (גדול לקטן)</string>
+    <string name="sort_amount_asc">סכום (קטן לגדול)</string>
+    <string name="sort_merchant">שם בית עסק</string>
+    <string name="home_search_placeholder">{gender, select, male {חפש לפי קוד, שם, טקסט…} female {חפשי לפי קוד, שם, טקסט…} other {חיפוש לפי קוד, שם, טקסט…}}</string>
+
+    <!-- כפתורים צפים -->
+    <string name="home_add_manual">{gender, select, male {הוסף ידנית} female {הוסיפי ידנית} other {הוספה ידנית}}</string>
+    <string name="home_cancel_scan">{gender, select, male {בטל סריקה} female {בטלי סריקה} other {ביטול סריקה}}</string>
+    <string name="home_scan_sms">{gender, select, male {סרוק SMS} female {סרקי SMS} other {סריקת SMS}}</string>
+
+    <!-- בחירה מרובה -->
+    <string name="home_selected_count">%1$d נבחרו</string>
+    <string name="home_unselect_all">{gender, select, male {בטל הכל} female {בטלי הכל} other {ביטול הבחירה}}</string>
+    <string name="home_select_all">הכל</string>
+    <string name="home_delete_selected">{gender, select, male {מחק} female {מחקי} other {מחיקה}} (%1$d)</string>
+
+    <!-- ממתינים לאישור -->
+    <plurals name="home_pending_title">
+        <item quantity="one">פריט אחד לאישור</item>
+        <item quantity="two">%d פריטים לאישור</item>
+        <item quantity="other">%d פריטים לאישור</item>
+    </plurals>
+    <string name="home_pending_code">קוד: %1$s</string>
+    <string name="home_confidence_percent">%1$d%%</string>
+    <string name="home_pending_approve">{gender, select, male {אשר} female {אשרי} other {אישור}} ✓</string>
+    <string name="home_pending_reject">{gender, select, male {דחה} female {דחי} other {דחייה}}</string>
+
+    <!-- מצבים ריקים -->
+    <string name="empty_active_title">אין קופונים פעילים</string>
+    <string name="empty_active_sub">{gender, select, male {לחץ על כפתור ה-SMS לסריקה} female {לחצי על כפתור ה-SMS לסריקה} other {לסריקה, יש ללחוץ על כפתור ה-SMS}}</string>
+    <string name="empty_expiring_title">אין קופונים עומדים לפוג</string>
+    <string name="empty_expiring_sub">כל הקופונים שלך עדיין רחוקים מפקיעה</string>
+    <string name="empty_expired_title">אין קופונים פגי תוקף</string>
+    <string name="empty_expired_sub">כל הקופונים שלך עדיין בתוקף</string>
+    <string name="empty_archived_title">הארכיון ריק</string>
+    <string name="empty_archived_sub">קופונים ממומשים יגיעו לכאן</string>
+    <string name="empty_deleted_title">לא נמחקו קופונים</string>
+    <string name="empty_deleted_sub">מחיקות תופענה כאן</string>
+
+    <!-- הודעות סריקה (HomeViewModel) -->
+    <string name="scan_cancelled">הסריקה בוטלה — קופונים שכבר נשמרו נשארו</string>
+    <string name="scan_failed">הסריקה נכשלה — לא ניתן לקרוא את ההודעות</string>
+    <string name="scan_permission_denied">אין הרשאה לקרוא הודעות SMS — לא בוצעה סריקה</string>
+    <string name="scan_realtime_disabled">קליטת SMS בזמן אמת כבויה (אין הרשאה) — ניתן להפעיל בהגדרות</string>
+    <string name="scan_found_new_and_pending">נמצאו %1$d קופונים חדשים ו-%2$d ממתינים לאישורך</string>
+    <plurals name="scan_found_new">
+        <item quantity="one">נמצא קופון חדש אחד ✓</item>
+        <item quantity="two">נמצאו %d קופונים חדשים ✓</item>
+        <item quantity="other">נמצאו %d קופונים חדשים ✓</item>
+    </plurals>
+    <plurals name="scan_found_pending">
+        <item quantity="one">נמצא פריט אחד שממתין לאישורך</item>
+        <item quantity="two">נמצאו %d פריטים שממתינים לאישורך</item>
+        <item quantity="other">נמצאו %d פריטים שממתינים לאישורך</item>
+    </plurals>
+    <string name="scan_found_none">לא נמצאו קופונים חדשים</string>
+    <!-- %1$s = אחת מהודעות scan_found_* -->
+    <string name="scan_partial">%1$s (חלק מההודעות לא נקראו)</string>
+    <string name="scan_no_new_messages">אין הודעות SMS חדשות עם קופונים</string>
+</resources>

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.room.withTransaction
+import com.cupons.sms.R
 import com.cupons.sms.data.db.AppDatabase
 import com.cupons.sms.data.db.dao.CouponDao
 import com.cupons.sms.data.db.dao.UsageLogDao
@@ -25,7 +26,7 @@ import javax.inject.Singleton
 /** תוצאת ייצוא גיבוי */
 sealed interface ExportResult {
     data class Success(val coupons: Int, val usageLogs: Int) : ExportResult
-    data class Failure(val message: String) : ExportResult
+    data class Failure(val message: UiText) : ExportResult
 }
 
 /**
@@ -80,7 +81,7 @@ class ExportManager @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "export snapshot failed: ${e.javaClass.simpleName}")
-            return@withContext ExportResult.Failure("קריאת הנתונים לגיבוי נכשלה")
+            return@withContext ExportResult.Failure(UiText.res(R.string.backup_error_read_data))
         }
         val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
         val couponCount = json.getJSONArray("coupons").length()
@@ -89,7 +90,7 @@ class ExportManager @Inject constructor(
         try {
             // "wt" — כתיבה עם קיצוץ, כדי שקובץ קיים שנבחר שוב לא יישאר עם זנב ישן
             val stream = context.contentResolver.openOutputStream(uri, "wt")
-                ?: return@withContext failAndCleanup(uri, "לא ניתן לפתוח את הקובץ לכתיבה")
+                ?: return@withContext failAndCleanup(uri, UiText.res(R.string.backup_error_open_for_write))
             stream.use { out ->
                 out.write(bytes)
                 out.flush()
@@ -99,7 +100,7 @@ class ExportManager @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "export write failed: ${e.javaClass.simpleName}")
-            return@withContext failAndCleanup(uri, "כתיבת קובץ הגיבוי נכשלה")
+            return@withContext failAndCleanup(uri, UiText.res(R.string.backup_error_write))
         }
 
         prefs.saveLastBackupTimestamp(System.currentTimeMillis())
@@ -107,7 +108,7 @@ class ExportManager @Inject constructor(
         ExportResult.Success(couponCount, logCount)
     }
 
-    private fun failAndCleanup(uri: Uri, message: String): ExportResult {
+    private fun failAndCleanup(uri: Uri, message: UiText): ExportResult {
         deletePartial(uri)
         return ExportResult.Failure(message)
     }

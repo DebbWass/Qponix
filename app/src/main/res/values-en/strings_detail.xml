@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="detail_mark_used_title">Mark as used?</string>
+    <string name="detail_mark_used_text">The coupon will move to the archive, where you can still view it.</string>
+    <string name="detail_mark_used_confirm">Mark as used</string>
+
+    <string name="detail_title">Coupon details</string>
+    <string name="detail_pager_position">Coupon %1$d of %2$d \u0020•\u0020 swipe to navigate</string>
+    <string name="detail_not_found">Coupon not found (it may have been deleted)</string>
+    <string name="detail_cannot_open_link">The link could not be opened</string>
+
+    <string name="detail_usage_history">Usage history</string>
+    <string name="detail_coupon_code">Coupon code</string>
+    <string name="detail_original_amount">Original amount</string>
+    <string name="detail_balance">Balance</string>
+    <string name="detail_sender">Sender</string>
+    <string name="detail_received">Received</string>
+    <string name="detail_valid_until">Valid until</string>
+    <string name="detail_validity">Validity</string>
+    <string name="detail_expired_one_year">Expired — over a year since it was received</string>
+    <string name="detail_notes">Notes</string>
+    <string name="detail_original_sms">Original SMS message</string>
+
+    <string name="detail_banner_used">This coupon was used — view only</string>
+    <string name="detail_banner_deleted">This coupon was deleted — restore it before any action</string>
+    <string name="detail_restore_coupon">Restore coupon</string>
+    <string name="detail_update_balance">Update balance</string>
+    <string name="detail_open_redeem_site">Open redemption site</string>
+
+    <string name="detail_log_correction">Balance correction</string>
+    <string name="detail_log_used">Used: %1$s</string>
+    <string name="detail_log_balance_after">Balance after: %1$s \u0020•\u0020 %2$s</string>
+
+    <string name="detail_expiry_maybe_mdy">The date in the message may be written month/day (US style). If so, it expires on %1$s.</string>
+    <string name="detail_expiry_maybe_dmy">The date in the message may be written day/month. If so, it expires on %1$s.</string>
+    <string name="detail_expiry_use_alternative">Use this date</string>
+
+    <string name="detail_edit_title">Update details</string>
+    <string name="detail_edit_new_balance">New balance (%1$s)</string>
+    <string name="detail_edit_expiry">Expiry date (empty = no expiry)</string>
+    <string name="detail_edit_note">Note (shown in the usage history)</string>
+    <string name="detail_edit_balance_required">Enter a balance (0 or more)</string>
+
+    <string name="detail_msg_updated">Details updated</string>
+    <string name="detail_msg_updated_balance">Details updated — balance: %1$s</string>
+    <string name="detail_msg_no_change">Nothing changed</string>
+    <string name="detail_error_not_editable">A used or deleted coupon cannot be edited</string>
+    <string name="detail_error_not_found">Coupon not found</string>
+    <string name="detail_error_save_failed">Saving failed — nothing changed. Please try again.</string>
+    <string name="detail_msg_already_closed">The coupon was already used or deleted</string>
+    <string name="detail_msg_action_failed">The action failed</string>
+    <string name="detail_msg_delete_failed">Deleting failed</string>
+    <string name="detail_msg_restored">Coupon restored</string>
+    <string name="detail_msg_restore_failed">Restoring failed</string>
+</resources>

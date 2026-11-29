@@ -446,7 +446,9 @@ implementation("androidx.work:work-runtime-ktx:2.9.1")
 | פריט | סיבה |
 |------|------|
 | שמות ב-`Color.kt` (למשל `PrimaryGreen` שהוא סגול) | שינוי נוגע בכל המסכים; קוסמטי בלבד, סיכון/רעש גבוה |
-| חילוץ מחרוזות עברית ל-`strings.xml` (i18n מלא) | האפליקציה עברית-בלבד בכוונה; רפקטור ענק ללא תועלת מיידית |
 | ארגומנט הניווט `couponIds` (רשימה מופרדת בפסיקים) | עובד לגדלים ריאליים; שקילת מעבר ל-SavedStateHandle/VM משותף בעתיד |
 | `AddCouponViewModel` על `mutableStateOf` במקום StateFlow | עובד נכון; רק תוקנו ה-util של התאריך ואיפוס `isSaved` |
 | תצורת חתימה ל-release (signing config) | אין keystore; להוסיף לפני שחרור ל-Play |
+
+> **i18n:** חילוץ המחרוזות ל-`res/values/strings*.xml` (לשעבר פריט נדחה) בוצע ב-29/11/2026 כשלב 0 של תמיכה
+> בעברית + אנגלית. ViewModels מחזירים `UiText` (מזהה משאב + ארגומנטים). התוכנית וההחלטות: `docs/I18N_ASSESSMENT.md`.

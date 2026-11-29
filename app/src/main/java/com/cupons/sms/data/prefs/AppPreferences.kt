@@ -8,7 +8,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.cupons.sms.data.sms.DateHints
+import com.cupons.sms.data.sms.DateOrder
+import com.cupons.sms.util.GrammaticalGender
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -44,6 +48,16 @@ class AppPreferences @Inject constructor(
 
         // ─── WhatsApp ───
         private val WHATSAPP_ENABLED        = booleanPreferencesKey("whatsapp_enabled")
+
+        // ─── ממשק ───
+        /** לשון הפנייה בממשק העברי — שם ה-enum [GrammaticalGender]; חסר → ניטרלי */
+        private val UI_GRAMMATICAL_GENDER   = stringPreferencesKey("ui_grammatical_gender")
+
+        // ─── תאריכים בהודעות (i18n — החלטה I5) ───
+        /** סדר שנלמד לכל שולח: רשומות "MDY|<sender>" / "DMY|<sender>" */
+        private val SENDER_DATE_ORDERS      = stringSetPreferencesKey("sender_date_orders")
+        /** ברירת מחדל לתאריך דו-משמעי בהודעה באנגלית; חסר → יום/חודש */
+        private val ENGLISH_DATE_ORDER      = stringPreferencesKey("english_date_order")
     }
 
     // ─── Rejected SMS IDs ───
@@ -169,4 +183,45 @@ class AppPreferences @Inject constructor(
     suspend fun setWhatsappEnabled(enabled: Boolean) {
         context.dataStore.edit { it[WHATSAPP_ENABLED] = enabled }
     }
+
+    // ─── לשון פנייה (i18n — החלטה I4) ───
+
+    val grammaticalGender: Flow<GrammaticalGender> =
+        context.dataStore.data.map { GrammaticalGender.fromKey(it[UI_GRAMMATICAL_GENDER]) }
+
+    suspend fun setGrammaticalGender(gender: GrammaticalGender) {
+        context.dataStore.edit { it[UI_GRAMMATICAL_GENDER] = gender.name }
+    }
+
+    // ─── תאריכים בהודעות (i18n — החלטה I5) ───
+
+    val senderDateOrders: Flow<Map<String, DateOrder>> =
+        context.dataStore.data.map { prefs ->
+            prefs[SENDER_DATE_ORDERS].orEmpty().mapNotNull { entry ->
+                val order = runCatching { DateOrder.valueOf(entry.substringBefore('|')) }.getOrNull()
+                val sender = entry.substringAfter('|', "")
+                if (order == null || sender.isEmpty()) null else sender to order
+            }.toMap()
+        }
+
+    /** זוכר את סדר התאריכים של שולח (מחליף רשומה קודמת שלו) — אטומי */
+    suspend fun setSenderDateOrder(sender: String, order: DateOrder) {
+        if (sender.isBlank()) return
+        context.dataStore.edit { prefs ->
+            val others = prefs[SENDER_DATE_ORDERS].orEmpty().filterNot { it.substringAfter('|', "") == sender }
+            prefs[SENDER_DATE_ORDERS] = (others + "${order.name}|$sender").toSet()
+        }
+    }
+
+    val englishDateOrder: Flow<DateOrder> =
+        context.dataStore.data.map { prefs ->
+            prefs[ENGLISH_DATE_ORDER]?.let { runCatching { DateOrder.valueOf(it) }.getOrNull() } ?: DateOrder.DMY
+        }
+
+    suspend fun setEnglishDateOrder(order: DateOrder) {
+        context.dataStore.edit { it[ENGLISH_DATE_ORDER] = order.name }
+    }
+
+    /** כל הרמזים לפענוח תאריכים — למפענח (שנשאר טהור) */
+    suspend fun dateHints(): DateHints = DateHints(senderDateOrders.first(), englishDateOrder.first())
 }

@@ -51,7 +51,7 @@ class MessageIngestor @Inject constructor(
 
         val customKeywords  = prefs.customKeywords.first().toList()
         val customBlacklist = prefs.customBlacklist.first().toList()
-        val parsed = parser.parse(body, sender, receivedAt, customKeywords, customBlacklist)
+        val parsed = parser.parse(body, sender, receivedAt, customKeywords, customBlacklist, prefs.dateHints())
             ?: return IngestOutcome.NOT_A_COUPON
 
         val pending = parsed.requiresUserConfirmation
@@ -83,7 +83,8 @@ class MessageIngestor @Inject constructor(
                 couponCode   = parsed.couponCode,
                 merchantName = parsed.merchantName,
                 notice       = notice,
-                notifId      = (NEW_COUPON_NOTIF_BASE + insertedId % 100_000).toInt()
+                notifId      = (NEW_COUPON_NOTIF_BASE + insertedId % 100_000).toInt(),
+                gender       = prefs.grammaticalGender.first()
             )
         }
         return if (pending) IngestOutcome.SAVED_PENDING else IngestOutcome.SAVED

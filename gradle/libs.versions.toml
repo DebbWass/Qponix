@@ -5,6 +5,7 @@ ksp              = "2.0.21-1.0.27"
 hilt             = "2.52"
 compose-bom      = "2024.09.00"
 activity-compose = "1.9.2"
+appcompat        = "1.7.0"
 lifecycle        = "2.8.7"
 navigation       = "2.8.3"
 room             = "2.6.1"
@@ -35,6 +36,7 @@ compose-ui-test-junit4  = { group = "androidx.compose.ui", name = "ui-test-junit
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 # — Activity & Lifecycle —
+appcompat               = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 activity-compose        = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
 lifecycle-runtime-ktx   = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }

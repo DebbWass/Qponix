@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Theme בסיסי — Jetpack Compose משתמש ב-Theme.kt, אבל Activity צריכה theme ב-XML -->
-    <style name="Theme.CuponsSMS" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- AppCompat — נדרש ל-AppCompatActivity (שפת אפליקציה לפי בחירה גם ב-API 26–32) -->
+    <style name="Theme.CuponsSMS" parent="Theme.AppCompat.Light.NoActionBar" />
 </resources>

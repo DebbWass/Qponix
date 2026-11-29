@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -27,7 +28,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.cupons.sms.R
 import com.cupons.sms.ui.components.DateInputField
+import com.cupons.sms.util.asString
 import com.cupons.sms.ui.theme.*
 
 /**
@@ -58,13 +61,13 @@ fun AddCouponScreen(
                     title = {
                         Column {
                             Text(
-                                text       = "Qponix — הוסף קופון",
+                                text       = appStringResource(R.string.add_title),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize   = 20.sp,
                                 color      = Color.White
                             )
                             Text(
-                                text  = "הזן את פרטי הקופון ידנית",
+                                text  = appStringResource(R.string.add_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.75f)
                             )
@@ -74,7 +77,7 @@ fun AddCouponScreen(
                         IconButton(onClick = onNavigateBack) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "חזור",
+                                contentDescription = appStringResource(R.string.add_back),
                                 tint = Color.White
                             )
                         }
@@ -99,7 +102,7 @@ fun AddCouponScreen(
             // ─── קוד קופון (שדה חובה) — בולט ✳ ───
             SectionCard {
                 Text(
-                    text       = "קוד הקופון *",
+                    text       = appStringResource(R.string.add_code_label),
                     style      = MaterialTheme.typography.labelLarge,
                     color      = PrimaryGreen,
                     fontWeight = FontWeight.Bold
@@ -109,9 +112,9 @@ fun AddCouponScreen(
                     value         = viewModel.couponCode,
                     onValueChange = viewModel::onCouponCodeChange,
                     modifier      = Modifier.fillMaxWidth(),
-                    placeholder   = { Text("לדוגמה: SUMMER2026") },
+                    placeholder   = { Text(appStringResource(R.string.add_code_placeholder)) },
                     isError       = viewModel.couponCodeError != null,
-                    supportingText = viewModel.couponCodeError?.let { { Text(it, color = ErrorRed) } },
+                    supportingText = viewModel.couponCodeError?.let { { Text(it.asString(), color = ErrorRed) } },
                     textStyle     = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily    = FontFamily.Monospace,
                         fontWeight    = FontWeight.Bold,
@@ -130,30 +133,30 @@ fun AddCouponScreen(
 
             // ─── פרטי העסק ───
             SectionCard {
-                SectionTitle("פרטי העסק", Icons.Default.Store)
+                SectionTitle(appStringResource(R.string.add_section_business), Icons.Default.Store)
                 Spacer(Modifier.height(8.dp))
                 FormField(
                     value         = viewModel.merchantName,
                     onValueChange = viewModel::onMerchantNameChange,
-                    label         = "שם בית עסק",
-                    placeholder   = "לדוגמה: Zara",
+                    label         = appStringResource(R.string.add_merchant_label),
+                    placeholder   = appStringResource(R.string.add_merchant_placeholder),
                     icon          = Icons.Default.ShoppingBag
                 )
                 Spacer(Modifier.height(12.dp))
                 FormField(
                     value         = viewModel.websiteUrl,
                     onValueChange = viewModel::onWebsiteUrlChange,
-                    label         = "אתר אינטרנט",
+                    label         = appStringResource(R.string.add_website_label),
                     placeholder   = "https://...",
                     icon          = Icons.Default.Language,
                     keyboardType  = KeyboardType.Uri,
-                    errorText     = viewModel.websiteUrlError
+                    errorText     = viewModel.websiteUrlError?.asString()
                 )
             }
 
             // ─── פרטי הקופון ───
             SectionCard {
-                SectionTitle("פרטי הקופון", Icons.Default.LocalOffer)
+                SectionTitle(appStringResource(R.string.add_section_coupon), Icons.Default.LocalOffer)
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
@@ -162,19 +165,19 @@ fun AddCouponScreen(
                     FormField(
                         value         = viewModel.amount,
                         onValueChange = viewModel::onAmountChange,
-                        label         = "סכום (₪)",
+                        label         = appStringResource(R.string.add_amount_label),
                         placeholder   = "0.00",
                         icon          = Icons.Default.AttachMoney,
                         keyboardType  = KeyboardType.Decimal,
                         modifier      = Modifier.weight(1f),
-                        errorText     = viewModel.amountError
+                        errorText     = viewModel.amountError?.asString()
                     )
                     DateInputField(
                         value         = viewModel.expiryDate,
                         onValueChange = viewModel::onExpiryDateChange,
-                        label         = "תאריך תפוגה",
+                        label         = appStringResource(R.string.add_expiry_label),
                         modifier      = Modifier.weight(1f),
-                        errorText     = viewModel.expiryError,
+                        errorText     = viewModel.expiryError?.asString(),
                         colors        = couponFieldColors()
                     )
                 }
@@ -182,7 +185,7 @@ fun AddCouponScreen(
 
             // ─── הערות ───
             SectionCard {
-                SectionTitle("הערות", Icons.AutoMirrored.Filled.Notes)
+                SectionTitle(appStringResource(R.string.add_section_notes), Icons.AutoMirrored.Filled.Notes)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value         = viewModel.notes,
@@ -190,7 +193,7 @@ fun AddCouponScreen(
                     modifier      = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 80.dp),
-                    placeholder   = { Text("הערות נוספות...") },
+                    placeholder   = { Text(appStringResource(R.string.add_notes_placeholder)) },
                     maxLines      = 4,
                     shape         = RoundedCornerShape(14.dp)
                 )
@@ -198,7 +201,7 @@ fun AddCouponScreen(
 
             // ─── שגיאת שמירה (הערכים שהוזנו נשמרים בטופס) ───
             viewModel.saveError?.let { msg ->
-                Text(msg, color = ErrorRed, style = MaterialTheme.typography.bodyMedium)
+                Text(msg.asString(), color = ErrorRed, style = MaterialTheme.typography.bodyMedium)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -234,7 +237,7 @@ fun AddCouponScreen(
                         Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text       = "שמור קופון",
+                            text       = appStringResource(R.string.add_save),
                             fontSize   = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color      = Color.White

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.ui.theme.*
 import java.text.SimpleDateFormat
@@ -150,7 +152,7 @@ fun CouponCard(
                             Spacer(Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text  = coupon.merchantName ?: coupon.sender,
+                                    text  = coupon.displayName(),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         textDirection = TextDirection.Content,
                                         color         = TextPrimary
@@ -159,7 +161,7 @@ fun CouponCard(
                                 )
                                 if (coupon.isExpired) {
                                     Text(
-                                        text       = "פג תוקף",
+                                        text       = appStringResource(R.string.card_expired),
                                         style      = MaterialTheme.typography.labelSmall,
                                         color      = ErrorRed,
                                         fontWeight = FontWeight.SemiBold
@@ -167,7 +169,7 @@ fun CouponCard(
                                 }
                                 if (isExpiringSoon && !coupon.isExpired) {
                                     Text(
-                                        text       = "עומד לפוג בקרוב",
+                                        text       = appStringResource(R.string.card_expiring_soon),
                                         style      = MaterialTheme.typography.labelSmall,
                                         color      = SecondaryAmber,
                                         fontWeight = FontWeight.SemiBold
@@ -219,7 +221,7 @@ fun CouponCard(
                                         if (!isMultiSelectMode) {
                                             clipboardManager.setText(AnnotatedString(coupon.couponCode))
                                             android.widget.Toast.makeText(
-                                                context, "הקוד הועתק ✓",
+                                                context, context.getString(R.string.coupon_code_copied),
                                                 android.widget.Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -246,7 +248,7 @@ fun CouponCard(
                                 )
                                 Icon(
                                     Icons.Default.ContentCopy,
-                                    contentDescription = "העתק",
+                                    contentDescription = appStringResource(R.string.action_copy),
                                     tint     = PrimaryGreen.copy(alpha = 0.5f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -271,7 +273,7 @@ fun CouponCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (coupon.expiresAt != null) {
                                 Text(
-                                    text  = "עד ${formatDate(coupon.expiresAt)}",
+                                    text  = appStringResource(R.string.card_until, formatDate(coupon.expiresAt)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (coupon.isExpired) ErrorRed else TextSecondary
                                 )
@@ -285,7 +287,7 @@ fun CouponCard(
                                     ) {
                                         Icon(
                                             Icons.Default.MoreVert,
-                                            contentDescription = "אפשרויות",
+                                            contentDescription = appStringResource(R.string.card_options),
                                             tint     = TextSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -295,7 +297,7 @@ fun CouponCard(
                                         onDismissRequest = { showMenu = false }
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("מימשתי ✓") },
+                                            text = { Text(appStringResource(R.string.card_mark_used)) },
                                             onClick = { showMenu = false; onMarkUsed() },
                                             leadingIcon = {
                                                 Icon(Icons.Default.CheckCircle, null, tint = StatusActive)
@@ -313,4 +315,4 @@ fun CouponCard(
 }
 
 private fun formatDate(ts: Long): String =
-    SimpleDateFormat("dd/MM/yy", Locale("he", "IL")).format(Date(ts))
+    SimpleDateFormat("dd/MM/yy", Locale.ROOT).format(Date(ts))

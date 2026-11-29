@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- גיבוי ושחזור — הודעות מ-ExportManager / ImportManager / BackupCodec ומ-SettingsViewModel.
+     הודעות השגיאה לעולם לא מצטטות תוכן מהקובץ (קודים / טקסט הודעות). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <!-- ExportManager -->
+    <string name="backup_error_read_data">קריאת הנתונים לגיבוי נכשלה</string>
+    <string name="backup_error_open_for_write">לא ניתן לפתוח את הקובץ לכתיבה</string>
+    <string name="backup_error_write">כתיבת קובץ הגיבוי נכשלה</string>
+
+    <!-- ImportManager -->
+    <string name="restore_error_read_file">לא ניתן לקרוא את הקובץ</string>
+    <string name="restore_error_too_large">הקובץ גדול מדי לגיבוי Qponix</string>
+    <string name="restore_error_transaction">השחזור נכשל — לא בוצע שינוי בנתונים</string>
+
+    <!-- BackupCodec -->
+    <string name="restore_error_not_json">קובץ הגיבוי פגום או אינו קובץ JSON</string>
+    <string name="restore_error_invalid">קובץ הגיבוי אינו תקין</string>
+    <string name="restore_error_unsupported_version">פורמט גיבוי לא נתמך (version=%1$d)</string>
+    <string name="restore_error_missing_coupons">בקובץ חסרה רשימת קופונים</string>
+    <string name="restore_error_usage_list">רשימת היסטוריית השימוש אינה תקינה</string>
+    <!-- %1$d = מספר הרשומה בקובץ, %2$s = שם השדה (restore_field_*) -->
+    <string name="restore_error_coupon">קופון מס\' %1$d בקובץ אינו תקין (%2$s)</string>
+    <string name="restore_error_log">רשומת שימוש מס\' %1$d בקובץ אינה תקינה (%2$s)</string>
+    <string name="restore_field_structure">מבנה</string>
+    <string name="restore_field_duplicate_id">מזהה כפול</string>
+    <string name="restore_field_missing_coupon">קופון לא קיים בקובץ</string>
+    <string name="restore_field_code">קוד</string>
+    <string name="restore_field_empty_code">קוד ריק</string>
+    <string name="restore_field_sender">שולח</string>
+    <string name="restore_field_received_at">תאריך קבלה</string>
+    <string name="restore_field_created_at">תאריך יצירה</string>
+    <string name="restore_field_updated_at">תאריך עדכון</string>
+    <string name="restore_field_expires_at">תאריך תפוגה</string>
+    <string name="restore_field_amount">סכום</string>
+    <string name="restore_field_balance">יתרה</string>
+    <string name="restore_field_confidence">ביטחון</string>
+    <string name="restore_field_status">סטטוס</string>
+    <string name="restore_field_id">מזהה</string>
+    <string name="restore_field_coupon">קופון</string>
+    <string name="restore_field_date">תאריך</string>
+
+    <!-- SettingsViewModel -->
+    <string name="backup_saved">הגיבוי נשמר: %1$s, %2$s</string>
+    <string name="backup_export_cancelled">הייצוא בוטל — לא נשמר קובץ</string>
+    <string name="restore_done">שוחזרו %1$s ו-%2$s</string>
+    <string name="restore_done_with_skipped">שוחזרו %1$s ו-%2$s (%3$d קיימים דולגו)</string>
+    <plurals name="rescan_updated">
+        <item quantity="one">עודכן קופון אחד עם תאריך תפוגה ✓</item>
+        <item quantity="two">עודכנו %d קופונים עם תאריך תפוגה ✓</item>
+        <item quantity="other">עודכנו %d קופונים עם תאריך תפוגה ✓</item>
+    </plurals>
+    <string name="rescan_none">לא נמצאו קופונים לעדכון (%1$d נבדקו)</string>
+    <string name="rescan_failed">הסריקה מחדש נכשלה</string>
+
+    <plurals name="coupons_count">
+        <item quantity="one">קופון אחד</item>
+        <item quantity="two">%d קופונים</item>
+        <item quantity="other">%d קופונים</item>
+    </plurals>
+    <plurals name="usage_logs_count">
+        <item quantity="one">רשומת שימוש אחת</item>
+        <item quantity="two">%d רשומות שימוש</item>
+        <item quantity="other">%d רשומות שימוש</item>
+    </plurals>
+</resources>

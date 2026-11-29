@@ -1,11 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Qponix</string>
-    <string name="permission_sms_rationale">האפליקציה צריכה גישה להודעות SMS כדי לאתר קופונים וגיפטקארדים שקיבלת.</string>
-    <string name="import_sms">ייבא מ-SMS</string>
-    <string name="coupon_code_copied">הקוד הועתק ✓</string>
-    <string name="no_coupons">אין קופונים פעילים</string>
-    <string name="mark_used">מימשתי</string>
-    <string name="update_balance">עדכן יתרה</string>
+<!-- מחרוזות הממשק. משאבי ברירת המחדל (values/) הם בעברית; מחרוזות לפי מסך נמצאות ב-strings_*.xml.
+     תוכן קופונים והודעות (קוד, שולח, טקסט ההודעה) אינו מתורגם לעולם — ראה docs/I18N_ASSESSMENT.md. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <string name="app_name" translatable="false">Qponix</string>
     <string name="accessibility_service_description">מאפשר ל-Qponix לזהות קופונים בהודעות WhatsApp שמתקבלות</string>
+
+    <!-- פעולות משותפות -->
+    <string name="action_back">חזרה</string>
+    <string name="action_cancel">ביטול</string>
+    <string name="action_open_settings">{gender, select, male {פתח הגדרות} female {פתחי הגדרות} other {פתיחת ההגדרות}}</string>
+    <string name="action_enter">כניסה</string>
+    <string name="action_copy">{gender, select, male {העתק} female {העתיקי} other {העתקה}}</string>
+    <string name="action_save">{gender, select, male {שמור} female {שמרי} other {שמירה}}</string>
+    <string name="action_delete">{gender, select, male {מחק} female {מחקי} other {מחיקה}}</string>
+    <string name="action_restore">{gender, select, male {שחזר} female {שחזרי} other {שחזור}}</string>
+
+    <string name="coupon_code_copied">הקוד הועתק ✓</string>
+
+    <!-- כרטיס קופון (CouponCard) -->
+    <string name="card_expired">פג תוקף</string>
+    <string name="card_expiring_soon">עומד לפוג בקרוב</string>
+    <string name="card_until">עד %1$s</string>
+    <string name="card_options">אפשרויות</string>
+    <string name="card_mark_used">מימשתי ✓</string>
+
+    <!-- שדה תאריך (DateInputField) -->
+    <string name="date_picker_ok">אישור</string>
+    <string name="date_picker_open">{gender, select, male {בחר תאריך מתאריכון} female {בחרי תאריך מתאריכון} other {בחירת תאריך מתאריכון}}</string>
+
+    <!-- מסך פתיחה -->
+    <string name="splash_tagline">הקופונים שלך, במקום אחד</string>
+
+    <!-- שגיאות קלט משותפות (הוספה ידנית + עדכון פרטים) -->
+    <string name="error_invalid_amount">סכום לא תקין (לדוגמה 99.95)</string>
+    <string name="error_invalid_date">תאריך לא תקין (DD/MM/YYYY)</string>
+
+    <!-- סימונים שמורים (נתון קבוע ב-DB), מוצגים בשפת הממשק -->
+    <string name="sender_manual">ידני</string>
+
+    <plurals name="days_count">
+        <item quantity="one">יום אחד</item>
+        <item quantity="two">יומיים</item>
+        <item quantity="other">%d ימים</item>
+    </plurals>
 </resources>

@@ -3,6 +3,7 @@ package com.cupons.sms.ui.screens.home
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -28,15 +29,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import com.cupons.sms.util.appPluralStringResource
+import com.cupons.sms.util.LocalGrammaticalGender
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.components.CouponCard
+import com.cupons.sms.ui.components.displayName
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +56,7 @@ fun HomeScreen(
     viewModel     : HomeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val gender  = LocalGrammaticalGender.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query   by viewModel.searchQuery.collectAsStateWithLifecycle()
 
@@ -75,7 +84,7 @@ fun HomeScreen(
 
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(uiState.importMessage) {
-        uiState.importMessage?.let { snackbarHost.showSnackbar(it); viewModel.dismissImportMessage() }
+        uiState.importMessage?.let { snackbarHost.showSnackbar(it.resolve(context, gender)); viewModel.dismissImportMessage() }
     }
 
     val pagerState = rememberPagerState(
@@ -147,12 +156,12 @@ fun HomeScreen(
                     // פעולות ימניות
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "הגדרות",
+                            Icon(Icons.Default.Settings, contentDescription = appStringResource(R.string.settings_title),
                                 tint = Color.White.copy(alpha = 0.7f))
                         }
                         if (uiState.selectedTab != CouponTab.DELETED) {
                             IconButton(onClick = { showSortMenu = true }) {
-                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "מיון",
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = appStringResource(R.string.home_sort),
                                     tint = Color.White.copy(alpha = 0.7f))
                             }
                             DropdownMenu(
@@ -161,7 +170,7 @@ fun HomeScreen(
                             ) {
                                 SortOrder.entries.forEach { order ->
                                     DropdownMenuItem(
-                                        text    = { Text(order.displayName) },
+                                        text    = { Text(appStringResource(order.labelRes)) },
                                         onClick = { viewModel.onSortOrderChange(order); showSortMenu = false }
                                     )
                                 }
@@ -195,27 +204,35 @@ fun HomeScreen(
                             CouponTab.DELETED       -> uiState.deletedCoupons.size
                         }
                         val isSelected = uiState.selectedTab.ordinal == index
+                        // תוכן חופשי במקום ה-slot "text": ה-slot מוסיף 16dp ריפוד לכל צד, ובחמישה טאבים
+                        // מילה אנגלית אחת ("Expiring", "Deleted") נשברה באמצע. כאן ריפוד מינימלי — כל מילה של התוויות נכנסת בשורה,
+                        // ושבירה לשתי שורות רק בין מילים ("עומדים / לפוג"); מעבר לשתי שורות — "…".
                         Tab(
-                            selected  = isSelected,
-                            onClick   = { viewModel.onTabChange(tab) },
-                            text = {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text       = tab.label,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize   = 12.sp,
-                                        color      = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f)
-                                    )
-                                    if (count > 0) {
-                                        Text(
-                                            text     = "$count",
-                                            fontSize = 10.sp,
-                                            color    = if (isSelected) PrimaryGreenLight else Color.White.copy(alpha = 0.4f)
-                                        )
-                                    }
-                                }
+                            selected = isSelected,
+                            onClick  = { viewModel.onTabChange(tab) },
+                            modifier = Modifier
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text       = appStringResource(tab.labelRes),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize   = 12.sp,
+                                color      = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f),
+                                textAlign  = TextAlign.Center,
+                                maxLines   = 2,
+                                overflow   = TextOverflow.Ellipsis,
+                                lineHeight = 14.sp
+                            )
+                            if (count > 0) {
+                                Text(
+                                    text     = "$count",
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    color    = if (isSelected) PrimaryGreenLight else Color.White.copy(alpha = 0.4f)
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -241,7 +258,7 @@ fun HomeScreen(
                         containerColor   = CardBackground,
                         contentColor     = PrimaryGreen
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "הוסף ידנית")
+                        Icon(Icons.Default.Add, contentDescription = appStringResource(R.string.home_add_manual))
                     }
                     // FAB ראשי — gradient
                     Box(
@@ -272,10 +289,10 @@ fun HomeScreen(
                                 color       = Color.White,
                                 strokeWidth = 2.5.dp
                             )
-                            Icon(Icons.Default.Close, contentDescription = "בטל סריקה",
+                            Icon(Icons.Default.Close, contentDescription = appStringResource(R.string.home_cancel_scan),
                                 tint = Color.White, modifier = Modifier.size(14.dp))
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "סרוק SMS",
+                            Icon(Icons.Default.Refresh, contentDescription = appStringResource(R.string.home_scan_sms),
                                 tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                     }
@@ -367,7 +384,7 @@ private fun DarkSearchBar(query: String, onQueryChange: (String) -> Unit) {
         modifier      = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder   = { Text("חפש לפי קוד, שם, טקסט...", color = TextSecondary) },
+        placeholder   = { Text(appStringResource(R.string.home_search_placeholder), color = TextSecondary) },
         leadingIcon   = { Icon(Icons.Default.Search, null, tint = TextSecondary) },
         trailingIcon  = {
             if (query.isNotEmpty()) {
@@ -420,17 +437,17 @@ private fun MultiSelectBottomBar(
                 verticalAlignment     = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onCancel) {
-                    Text("ביטול", color = TextSecondary)
+                    Text(appStringResource(R.string.action_cancel), color = TextSecondary)
                 }
                 Text(
-                    "$selectedCount נבחרו",
+                    appStringResource(R.string.home_selected_count, selectedCount),
                     fontWeight = FontWeight.Bold,
                     color      = TextPrimary
                 )
                 Row {
                     TextButton(onClick = onSelectAll) {
                         Text(
-                            if (isAllSelected) "בטל הכל" else "הכל",
+                            appStringResource(if (isAllSelected) R.string.home_unselect_all else R.string.home_select_all),
                             color = PrimaryGreenLight
                         )
                     }
@@ -447,7 +464,7 @@ private fun MultiSelectBottomBar(
                                 Icon(Icons.Default.Delete, null, tint = Color.White,
                                     modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("מחק ($selectedCount)", color = Color.White,
+                                Text(appStringResource(R.string.home_delete_selected, selectedCount), color = Color.White,
                                     fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
@@ -479,9 +496,10 @@ private fun DeletedCouponCard(coupon: Coupon, onClick: () -> Unit, onRestore: ()
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    coupon.merchantName ?: coupon.sender,
+                    coupon.displayName(),
                     fontWeight = FontWeight.SemiBold,
-                    color      = TextSecondary
+                    color      = TextSecondary,
+                    style      = LocalTextStyle.current.merge(ContentDirection)
                 )
                 Text(
                     coupon.couponCode,
@@ -498,7 +516,7 @@ private fun DeletedCouponCard(coupon: Coupon, onClick: () -> Unit, onRestore: ()
                     .clickable(onClick = onRestore)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("שחזר", color = PrimaryGreenLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(appStringResource(R.string.action_restore), color = PrimaryGreenLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
         }
     }
@@ -526,7 +544,7 @@ private fun PendingCouponsSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment     = Alignment.CenterVertically
             ) {
-                Text("${coupons.size} פריטים לאישור",
+                Text(appPluralStringResource(R.plurals.home_pending_title, coupons.size, coupons.size),
                     fontWeight = FontWeight.Bold, color = TextPrimary)
                 IconButton(onClick = onCloseAll, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Default.Close, null, tint = TextSecondary)
@@ -569,9 +587,9 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                 )
                 Spacer(Modifier.width(6.dp))
                 Column {
-                    Text(coupon.merchantName ?: coupon.sender,
-                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    Text("קוד: ${coupon.couponCode}",
+                    Text(coupon.displayName(),
+                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.merge(ContentDirection))
+                    Text(appStringResource(R.string.home_pending_code, coupon.couponCode),
                         style = MaterialTheme.typography.bodySmall, color = PrimaryGreenLight)
                     // Confidence bar
                     Row(
@@ -601,7 +619,7 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                         }
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "${(coupon.confidence * 100).toInt()}%",
+                            appStringResource(R.string.home_confidence_percent, (coupon.confidence * 100).toInt()),
                             color = TextSecondary, fontSize = 10.sp
                         )
                     }
@@ -609,9 +627,9 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
             }
             Row {
                 TextButton(onClick = onConfirm,
-                    colors = ButtonDefaults.textButtonColors(contentColor = StatusActive)) { Text("אשר ✓") }
+                    colors = ButtonDefaults.textButtonColors(contentColor = StatusActive)) { Text(appStringResource(R.string.home_pending_approve)) }
                 TextButton(onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(contentColor = ErrorRed)) { Text("דחה") }
+                    colors = ButtonDefaults.textButtonColors(contentColor = ErrorRed)) { Text(appStringResource(R.string.home_pending_reject)) }
             }
         }
         if (expanded && !coupon.rawSmsBody.isNullOrBlank()) {
@@ -622,7 +640,7 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
                 .background(CodeBoxBg)
                 .padding(10.dp)
             ) {
-                Text(coupon.rawSmsBody, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(coupon.rawSmsBody, style = MaterialTheme.typography.bodySmall.merge(ContentDirection), color = TextSecondary)
             }
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
@@ -633,13 +651,14 @@ private fun PendingCouponRow(coupon: Coupon, onConfirm: () -> Unit, onDismiss: (
 
 @Composable
 private fun EmptyState(tab: CouponTab) {
-    val (icon, title, sub) = when (tab) {
-        CouponTab.ACTIVE        -> Triple(Icons.Default.CardGiftcard, "אין קופונים פעילים", "לחצי על כפתור ה-SMS לסריקה")
-        CouponTab.EXPIRING_SOON -> Triple(Icons.Default.NotificationsActive, "אין קופונים עומדים לפוג", "כל הקופונים שלך עדיין רחוקים מפקיעה")
-        CouponTab.EXPIRED       -> Triple(Icons.Default.HourglassEmpty, "אין קופונים פגי תוקף", "כל הקופונים שלך עדיין בתוקף")
-        CouponTab.ARCHIVED      -> Triple(Icons.Default.Archive, "הארכיון ריק", "קופונים ממומשים יגיעו לכאן")
-        CouponTab.DELETED       -> Triple(Icons.Default.DeleteOutline, "לא נמחקו קופונים", "מחיקות תופענה כאן")
+    val (icon, titleRes, subRes) = when (tab) {
+        CouponTab.ACTIVE        -> Triple(Icons.Default.CardGiftcard, R.string.empty_active_title, R.string.empty_active_sub)
+        CouponTab.EXPIRING_SOON -> Triple(Icons.Default.NotificationsActive, R.string.empty_expiring_title, R.string.empty_expiring_sub)
+        CouponTab.EXPIRED       -> Triple(Icons.Default.HourglassEmpty, R.string.empty_expired_title, R.string.empty_expired_sub)
+        CouponTab.ARCHIVED      -> Triple(Icons.Default.Archive, R.string.empty_archived_title, R.string.empty_archived_sub)
+        CouponTab.DELETED       -> Triple(Icons.Default.DeleteOutline, R.string.empty_deleted_title, R.string.empty_deleted_sub)
     }
+    val (title, sub) = appStringResource(titleRes) to appStringResource(subRes)
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(tab) { visible = true }
@@ -690,10 +709,11 @@ private fun EmptyState(tab: CouponTab) {
     }
 }
 
-private val SortOrder.displayName: String get() = when (this) {
-    SortOrder.DATE_DESC   -> "תאריך (חדש לישן)"
-    SortOrder.DATE_ASC    -> "תאריך (ישן לחדש)"
-    SortOrder.AMOUNT_DESC -> "סכום (גדול לקטן)"
-    SortOrder.AMOUNT_ASC  -> "סכום (קטן לגדול)"
-    SortOrder.MERCHANT    -> "שם בית עסק"
+@get:StringRes
+private val SortOrder.labelRes: Int get() = when (this) {
+    SortOrder.DATE_DESC   -> R.string.sort_date_desc
+    SortOrder.DATE_ASC    -> R.string.sort_date_asc
+    SortOrder.AMOUNT_DESC -> R.string.sort_amount_desc
+    SortOrder.AMOUNT_ASC  -> R.string.sort_amount_asc
+    SortOrder.MERCHANT    -> R.string.sort_merchant
 }

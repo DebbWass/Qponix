@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -19,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cupons.sms.R
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -53,11 +56,11 @@ fun KeywordsSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "חזרה",
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = appStringResource(R.string.action_back),
                             tint = Color.White)
                     }
                     Text(
-                        text       = "מילות מפתח",
+                        text       = appStringResource(R.string.keywords_title),
                         fontSize   = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color      = Color.White,
@@ -78,8 +81,8 @@ fun KeywordsSettingsScreen(
 
             // ─── מילות מפתח לזיהוי קופון ───
             KeywordSectionCard(
-                title    = "מילות זיהוי קופון",
-                subtitle = "הוספת מילים שיגרמו לזיהוי SMS/WhatsApp כקופון",
+                title    = appStringResource(R.string.keywords_detect_title),
+                subtitle = appStringResource(R.string.keywords_detect_sub),
                 accentColor = PrimaryGreenLight
             ) {
                 // שדה הוספה
@@ -91,7 +94,7 @@ fun KeywordsSettingsScreen(
                     OutlinedTextField(
                         value         = newKeyword,
                         onValueChange = { newKeyword = it },
-                        placeholder   = { Text("מילה חדשה...", color = TextSecondary) },
+                        placeholder   = { Text(appStringResource(R.string.keywords_new_placeholder), color = TextSecondary) },
                         modifier      = Modifier.weight(1f),
                         singleLine    = true,
                         colors        = OutlinedTextFieldDefaults.colors(
@@ -114,7 +117,7 @@ fun KeywordsSettingsScreen(
                             .background(PrimaryGreen, RoundedCornerShape(12.dp))
                             .size(48.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "הוסף", tint = Color.White)
+                        Icon(Icons.Default.Add, contentDescription = appStringResource(R.string.keywords_add), tint = Color.White)
                     }
                 }
 
@@ -130,13 +133,13 @@ fun KeywordsSettingsScreen(
                             InputChip(
                                 selected = false,
                                 onClick  = {},
-                                label    = { Text(word, fontSize = 13.sp) },
+                                label    = { Text(word, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection)) },
                                 trailingIcon = {
                                     IconButton(
                                         onClick  = { viewModel.removeKeyword(word) },
                                         modifier = Modifier.size(18.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "הסר",
+                                        Icon(Icons.Default.Close, contentDescription = appStringResource(R.string.keywords_remove),
                                             tint = TextSecondary, modifier = Modifier.size(14.dp))
                                     }
                                 },
@@ -150,7 +153,7 @@ fun KeywordsSettingsScreen(
                     }
                 } else {
                     Text(
-                        text     = "אין מילות מפתח מותאמות — הוסיפי מילים כדי לשפר את הזיהוי",
+                        text     = appStringResource(R.string.keywords_empty),
                         color    = TextSecondary,
                         fontSize = 13.sp
                     )
@@ -159,8 +162,8 @@ fun KeywordsSettingsScreen(
 
             // ─── רשימה שחורה ───
             KeywordSectionCard(
-                title    = "רשימה שחורה",
-                subtitle = "הודעות המכילות מילים אלו יסוננו אוטומטית",
+                title    = appStringResource(R.string.keywords_blacklist_title),
+                subtitle = appStringResource(R.string.keywords_blacklist_sub),
                 accentColor = ErrorRed
             ) {
                 Row(
@@ -171,7 +174,7 @@ fun KeywordsSettingsScreen(
                     OutlinedTextField(
                         value         = newBlacklist,
                         onValueChange = { newBlacklist = it },
-                        placeholder   = { Text("מילה לחסימה...", color = TextSecondary) },
+                        placeholder   = { Text(appStringResource(R.string.keywords_block_placeholder), color = TextSecondary) },
                         modifier      = Modifier.weight(1f),
                         singleLine    = true,
                         colors        = OutlinedTextFieldDefaults.colors(
@@ -194,7 +197,7 @@ fun KeywordsSettingsScreen(
                             .background(ErrorRed, RoundedCornerShape(12.dp))
                             .size(48.dp)
                     ) {
-                        Icon(Icons.Default.Block, contentDescription = "הוסף לחסימה",
+                        Icon(Icons.Default.Block, contentDescription = appStringResource(R.string.keywords_block_add),
                             tint = Color.White)
                     }
                 }
@@ -210,13 +213,13 @@ fun KeywordsSettingsScreen(
                             InputChip(
                                 selected = false,
                                 onClick  = {},
-                                label    = { Text(word, fontSize = 13.sp) },
+                                label    = { Text(word, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection)) },
                                 trailingIcon = {
                                     IconButton(
                                         onClick  = { viewModel.removeBlacklist(word) },
                                         modifier = Modifier.size(18.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "הסר",
+                                        Icon(Icons.Default.Close, contentDescription = appStringResource(R.string.keywords_remove),
                                             tint = TextSecondary, modifier = Modifier.size(14.dp))
                                     }
                                 },
@@ -230,7 +233,7 @@ fun KeywordsSettingsScreen(
                     }
                 } else {
                     Text(
-                        text     = "אין מילות חסימה מותאמות",
+                        text     = appStringResource(R.string.keywords_blacklist_empty),
                         color    = TextSecondary,
                         fontSize = 13.sp
                     )

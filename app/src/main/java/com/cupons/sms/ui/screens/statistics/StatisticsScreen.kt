@@ -13,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.cupons.sms.util.appPluralStringResource
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -22,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cupons.sms.R
+import com.cupons.sms.ui.components.ContentDirection
 import com.cupons.sms.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,11 +59,11 @@ fun StatisticsScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "חזרה",
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = appStringResource(R.string.action_back),
                                 tint = Color.White)
                         }
                         Text(
-                            text       = "סטטיסטיקות",
+                            text       = appStringResource(R.string.stats_title),
                             fontSize   = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color      = Color.White,
@@ -67,7 +71,7 @@ fun StatisticsScreen(
                         )
                     }
                     IconButton(onClick = viewModel::loadStatistics) {
-                        Icon(Icons.Default.Refresh, contentDescription = "רענן",
+                        Icon(Icons.Default.Refresh, contentDescription = appStringResource(R.string.stats_refresh),
                             tint = Color.White.copy(alpha = 0.7f))
                     }
                 }
@@ -96,14 +100,14 @@ fun StatisticsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatCard(
-                    title   = "חיסכון כולל",
+                    title   = appStringResource(R.string.stats_total_saved),
                     value   = uiState.totalSavedText,
                     icon    = Icons.Default.Savings,
                     color   = StatusActive,
                     modifier= Modifier.weight(1f)
                 )
                 StatCard(
-                    title   = "ערך שנאבד",
+                    title   = appStringResource(R.string.stats_value_lost),
                     value   = uiState.totalExpiredLostText,
                     icon    = Icons.Default.MoneyOff,
                     color   = ErrorRed,
@@ -116,21 +120,21 @@ fun StatisticsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatCard(
-                    title   = "קופונים פעילים",
+                    title   = appStringResource(R.string.stats_active),
                     value   = "${uiState.activeCoupons}",
                     icon    = Icons.Default.CardGiftcard,
                     color   = PrimaryGreenLight,
                     modifier= Modifier.weight(1f)
                 )
                 StatCard(
-                    title   = "פגי תוקף",
+                    title   = appStringResource(R.string.stats_expired),
                     value   = "${uiState.expiredCoupons}",
                     icon    = Icons.Default.HourglassEmpty,
                     color   = ErrorRed,
                     modifier= Modifier.weight(1f)
                 )
                 StatCard(
-                    title   = "קופונים שמומשו",
+                    title   = appStringResource(R.string.stats_used),
                     value   = "${uiState.usedCoupons}",
                     icon    = Icons.Default.CheckCircle,
                     color   = SecondaryAmber,
@@ -152,7 +156,7 @@ fun StatisticsScreen(
                             Icon(Icons.Default.Store, contentDescription = null,
                                 tint = PrimaryGreenLight, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("בתי עסק פופולריים", color = PrimaryGreenLight,
+                            Text(appStringResource(R.string.stats_top_merchants), color = PrimaryGreenLight,
                                 fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
 
@@ -165,8 +169,8 @@ fun StatisticsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(merchant.merchant, color = TextPrimary, fontSize = 13.sp)
-                                    Text("${merchant.usageCount} פעמים",
+                                    Text(merchant.merchant, color = TextPrimary, fontSize = 13.sp, style = LocalTextStyle.current.merge(ContentDirection))
+                                    Text(appPluralStringResource(R.plurals.stats_times_count, merchant.usageCount, merchant.usageCount),
                                         color = TextSecondary, fontSize = 12.sp)
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -207,7 +211,7 @@ fun StatisticsScreen(
                             Icon(Icons.Default.BarChart, contentDescription = null,
                                 tint = PrimaryGreenLight, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("שימוש חודשי", color = PrimaryGreenLight,
+                            Text(appStringResource(R.string.stats_monthly_usage), color = PrimaryGreenLight,
                                 fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
 
@@ -278,9 +282,9 @@ fun StatisticsScreen(
                                 tint = PrimaryGreen, modifier = Modifier.size(40.dp))
                         }
                         Spacer(Modifier.height(16.dp))
-                        Text("אין עדיין נתונים", color = TextPrimary,
+                        Text(appStringResource(R.string.stats_empty_title), color = TextPrimary,
                             fontWeight = FontWeight.SemiBold)
-                        Text("ממשו קופונים כדי לראות סטטיסטיקות",
+                        Text(appStringResource(R.string.stats_empty_sub),
                             color = TextSecondary, fontSize = 13.sp)
                     }
                 }

@@ -107,8 +107,14 @@ data class Coupon(
     val canRestore: Boolean
         get() = state == CouponState.DELETED
 
-    private companion object {
-        val LIVE_STATES = setOf(CouponState.ACTIVE, CouponState.EXPIRED, CouponState.PENDING)
+    companion object {
+        private val LIVE_STATES = setOf(CouponState.ACTIVE, CouponState.EXPIRED, CouponState.PENDING)
+
+        /**
+         * ערך `sender` שנשמר לקופון ידני בלי שם עסק. זהו **נתון** (נשמר ב-DB ובגיבויים) ולא טקסט
+         * ממשק — אסור לתרגם או לשנות אותו; בתצוגה בשפה אחרת יש להמיר לתווית מקומית.
+         */
+        const val MANUAL_SENDER = "ידני"
     }
 }
 

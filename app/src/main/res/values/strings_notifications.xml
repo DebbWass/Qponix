@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- התראות (NotificationHelper) — הקוד ושם העסק מגיעים מההודעה ואינם מתורגמים -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <string name="notif_channel_expiry_name">פקיעת תוקף קופונים</string>
+    <string name="notif_channel_expiry_desc">התראה לפני שקופון עומד לפוג</string>
+    <string name="notif_channel_new_name">קופון חדש</string>
+    <string name="notif_channel_new_desc">קופון חדש או ממתין לאישור זוהה מהודעת SMS או WhatsApp</string>
+
+    <string name="notif_expiry_default_merchant">קופון</string>
+    <string name="notif_expiry_title">קופון עומד לפוג</string>
+    <!-- %1$s = שם העסק, %2$s = קוד, %3$s = days_count -->
+    <string name="notif_expiry_text">%1$s — קוד: %2$s יפוג בעוד %3$s</string>
+    <string name="notif_expiry_public">קופון יפוג בעוד %1$s</string>
+
+    <string name="notif_new_default_merchant">שולח לא ידוע</string>
+    <string name="notif_new_title">קופון חדש!</string>
+    <string name="notif_pending_title">קופון ממתין לאישורך</string>
+    <!-- %1$s = שם העסק, %2$s = קוד -->
+    <string name="notif_new_text">%1$s — קוד: %2$s</string>
+    <string name="notif_pending_text">%1$s — קוד: %2$s. יש לאשר או לדחות באפליקציה</string>
+    <string name="notif_new_public">{gender, select, male {פתח את Qponix לפרטים} female {פתחי את Qponix לפרטים} other {לפרטים, יש לפתוח את Qponix}}</string>
+</resources>

@@ -181,4 +181,35 @@ class SmsParserRegressionTest {
         assertEquals(Triple(2026, 12, 31), ymd(parser.extractExpiryOnly("valid until 2026-12-31", received)))
         assertNull(parser.extractExpiryOnly("Issued 15/10/2026", received))
     }
+
+    // ─── i18n שלב 2 — קיבוע התנהגות קיימת לפני תמיכה בתאריכי חודש/יום ובאנגלית מלאה ───
+    // (נכתבו ועברו על הקוד הקיים; אסור שישתנו אחרי השינוי)
+
+    @Test
+    fun `pin - hebrew numeric dates stay day-first even when both readings are valid`() {
+        assertEquals(Triple(2027, 6, 5), ymd(parse("קוד קופון: HEB5566 בתוקף עד 05/06/2027")!!.expiresAt))
+        assertEquals(Triple(2026, 3, 7), ymd(parse("קוד קופון: HEB7788 בתוקף עד 7.3.26")!!.expiresAt))
+    }
+
+    @Test
+    fun `pin - hebrew year-less date keeps day-first rollover`() {
+        // התקבל 15/06/2026; "7.3" = 7 במרץ → כבר עבר → השנה הבאה
+        assertEquals(Triple(2027, 3, 7), ymd(parse("קוד קופון: HEBNOY12 בתוקף עד 7.3")!!.expiresAt))
+    }
+
+    @Test
+    fun `pin - english ambiguous date with both readings in the future defaults to day-first`() {
+        assertEquals(Triple(2027, 6, 5), ymd(parse("Your code: ENG12345 valid until 05/06/2027")!!.expiresAt))
+    }
+
+    @Test
+    fun `pin - unambiguous day-first english date`() {
+        assertEquals(Triple(2026, 12, 25), ymd(parse("Use code XMAS2026 valid until 25/12/2026")!!.expiresAt))
+    }
+
+    @Test
+    fun `pin - english one-time codes are never coupons`() {
+        assertNull(parse("Your verification code is 482913. Do not share it"))
+        assertNull(parse("Your OTP for the coupon site is 551234"))
+    }
 }

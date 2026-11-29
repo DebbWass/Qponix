@@ -6,6 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,7 +40,11 @@ class SmsParser @Inject constructor() {
             "your order", "order confirmation", "invoice",
             // קוד OTP / אימות — לא קופון!
             "קוד אימות", "קוד אחד", "קוד זמני", "קוד סיסמה", "verification code",
-            "otp", "one-time", "one time password", "קוד כניסה", "קוד חד פעמי"
+            "otp", "one-time", "one time password", "קוד כניסה", "קוד חד פעמי",
+            // אנגלית — חשבון / אבטחה / משלוחים (i18n שלב 2)
+            "login code", "log-in code", "sign-in code", "sign in code", "security code",
+            "2fa code", "two-factor", "password reset", "reset your password",
+            "out for delivery", "has been shipped", "tracking number", "your parcel"
         )
 
         // ─── 1. מילות מפתח חזקות — תנאי הכרחי ───
@@ -59,6 +64,7 @@ class SmsParser @Inject constructor() {
             "coupon", "gift card", "giftcard", "gift-card",
             "voucher", "promo code", "discount code", "redemption code",
             "your code", "redeem", "use code", "enter code",
+            "egift", "e-gift", "store credit",
             // ─ לינקים מיוחדים ─
             "matana4u",
             "buyme", "buyme.co.il", "buy me", "buy-me",
@@ -95,6 +101,24 @@ class SmsParser @Inject constructor() {
                 """(?:coupon|code|promo|voucher|giftcode)\s*[:\-]\s*([A-Z0-9][A-Z0-9\-]{3,24})""",
                 RegexOption.IGNORE_CASE
             ), explicitLabel = true),
+
+            // Pattern 4b: "your promo code is ABC123" / "discount code is: SAVE20" (i18n שלב 2)
+            CodePattern(Regex(
+                """(?:code|coupon|voucher)\s+is\s*[:\-]?\s*["'«“]?([A-Z0-9][A-Z0-9\-]{3,24})""",
+                RegexOption.IGNORE_CASE
+            ), explicitLabel = true),
+
+            // Pattern 4d: "use promo code SUMMER20" / "your gift card code SECOND77" — סוג קוד + "code" + קוד
+            CodePattern(Regex(
+                """(?:promo|coupon|discount|gift\s*card|voucher|redemption|offer)\s+code\s*[:\-]?\s*["'«“]?([A-Z0-9][A-Z0-9\-]{3,24})""",
+                RegexOption.IGNORE_CASE
+            ), explicitLabel = true),
+
+            // Pattern 4c: "Your eGift from Fashion Hub: GIFT7788" — חלש (הקוד צריך ספרה כדי להיות אמין)
+            CodePattern(Regex(
+                """e-?gift(?:\s*card)?\b[^:\n]{0,40}?[:\-]\s*(?!https?://)([A-Z0-9][A-Z0-9\-]{3,24})""",
+                RegexOption.IGNORE_CASE
+            ), explicitLabel = false),
 
             // Pattern 5a: "קופון: ABC123" / "גיפטקארד: ABC123" / "גיפטקארד שלך: ABC123"
             // [^\s:]+ — כל תו שאינו רווח/נקודתיים (כולל אותיות עברית; \w לא מתאים לעברית ב-JVM)
@@ -168,7 +192,10 @@ class SmsParser @Inject constructor() {
             "codes", "coupon", "gift", "card", "giftcard", "voucher", "promo", "link", "here",
             "click", "redeem", "this", "that", "with", "from", "only", "free", "more", "today",
             "expires", "expiry", "balance", "amount", "total", "the", "and", "for", "use", "enter",
-            "apply", "shop", "store", "online", "order", "page", "details", "info", "worth:"
+            "apply", "shop", "store", "online", "order", "page", "details", "info", "worth:",
+            // אחרי "code is …" (i18n שלב 2)
+            "ready", "active", "available", "below", "attached", "inside", "sent", "expired",
+            "waiting", "pending", "included", "unique", "personal", "now", "being", "still"
         )
 
         // ─── סכום + מטבע — מאותו token (D15) ───
@@ -176,11 +203,11 @@ class SmsParser @Inject constructor() {
         private const val NUM = """(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)"""
         private const val NUM_END = """(?![\d]|[.,]\d)"""
         private val MONEY_CURRENCY_BEFORE = Regex(
-            """(?<![\p{L}\d])(₪|NIS|USD|EUR|\$|€)\s*$NUM$NUM_END""", RegexOption.IGNORE_CASE
+            """(?<![\p{L}\d])(₪|NIS|USD|EUR|GBP|\$|€|£)\s*$NUM$NUM_END""", RegexOption.IGNORE_CASE
         )
         private val MONEY_CURRENCY_AFTER = Regex(
             // (?<![\p{L}...]) — ספרות שצמודות לאותיות הן חלק מקוד (AMB12345 ₪100), לא סכום
-            """(?<![\p{L}\d.,])$NUM\s*(₪|ש["״'’]ח|שח|שקלים|שקל|NIS|USD|EUR|\$|€|דולר|יורו)(?!\p{L})""",
+            """(?<![\p{L}\d.,])$NUM\s*(₪|ש["״'’]ח|שח|שקלים|שקל|NIS|USD|EUR|GBP|\$|€|£|דולר|יורו)(?!\p{L})""",
             RegexOption.IGNORE_CASE
         )
         /** סכום בלי סימן מטבע — רק אחרי מילת ערך מפורשת (ברירת מחדל ₪) */
@@ -225,6 +252,28 @@ class SmsParser @Inject constructor() {
         )
         private val ISO_DATE = Regex("""^(\d{4})-(\d{1,2})-(\d{1,2})$""")
 
+        // ─── i18n שלב 2: תאריכים באנגלית ───
+        private const val MONTH_NAME =
+            """jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"""
+        /** "Dec 31, 2026" / "December 31st 2026" / "Dec 31" */
+        private val TEXT_DATE_MONTH_FIRST = Regex(
+            """\b($MONTH_NAME)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?""", RegexOption.IGNORE_CASE
+        )
+        /** "31 Dec 2026" / "5th of November, 2026" / "20 Aug" / "31-Dec-2026" */
+        private val TEXT_DATE_DAY_FIRST = Regex(
+            """\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of\s+|\s+|-)($MONTH_NAME)\.?\b(?:,?[\s\-]+(\d{4})\b)?""", RegexOption.IGNORE_CASE
+        )
+        /** תאריך במילים בלי שנה מתקבל רק מיד אחרי הקשר תפוגה */
+        private val TEXT_DATE_EXPIRY_CONTEXT = Regex(
+            """(?:until|till|thru|through|by|before|expires?|expiry|exp|valid|ends?)\W{0,3}(?:on\s+|date\s*[:\-]?\s*)?$""",
+            RegexOption.IGNORE_CASE
+        )
+        /** טלפון צפון-אמריקאי (+1 ועשר ספרות) — כלל 7 */
+        private val NANP_SENDER = Regex("""^\+1\d{10}$""")
+        private val HEBREW_LETTER = Regex("""[\u05D0-\u05EA]""")
+        /** תפוגה סבירה: לא לפני הקבלה (מעבר לחלון חסד) ולא יותר מ-6 שנים אחריה — כלל 6 */
+        private const val PLAUSIBLE_YEARS = 6L
+
         private val URL_PATTERN = Regex("""https?://[^\s<>"]+""")
 
         // סף אורך מינימלי לשם דומיין שייחשב שם עסק
@@ -248,7 +297,8 @@ class SmsParser @Inject constructor() {
         sender: String,
         receivedAt: Long,
         customKeywords: List<String> = emptyList(),
-        customBlacklist: List<String> = emptyList()
+        customBlacklist: List<String> = emptyList(),
+        hints: DateHints = DateHints()
     ): ParsedSmsData? {
         // פרטיות: הלוגים מכילים קודי תוצאה ומספרים בלבד — לעולם לא טקסט הודעה,
         // שולח, מילת מפתח או קוד מימוש (גם ב-debug).
@@ -281,7 +331,8 @@ class SmsParser @Inject constructor() {
         // שלב 3: חישוב confidence
         var confidence = 0.5f
         val money     = extractMoney(body).also { if (it != null) confidence += 0.25f }
-        val expiresAt = extractExpiry(body, receivedAt).also { if (it != null) confidence += 0.15f }
+        val expiry    = resolveExpiry(body, sender, receivedAt, hints)
+        val expiresAt = expiry.expiresAt.also { if (it != null) confidence += 0.15f }
         val url       = extractUrl(body).also {
             if (it != null) {
                 confidence += 0.10f
@@ -313,6 +364,7 @@ class SmsParser @Inject constructor() {
             merchantName             = extractMerchant(body, sender, url),
             websiteUrl               = url,
             expiresAt                = expiresAt,
+            expiryAmbiguous          = expiry.ambiguous,
             confidence               = confidence,
             requiresUserConfirmation = confidence < CONFIDENCE_AUTO_IMPORT
         )
@@ -323,7 +375,12 @@ class SmsParser @Inject constructor() {
      * אותו מפענח תאריכים קפדני של [parse].
      * @param receivedAt חותמת זמן קבלת ה-SMS — לחישוב שנה נכונה כשהתאריך חסר שנה.
      */
-    fun extractExpiryOnly(body: String, receivedAt: Long = System.currentTimeMillis()): Long? = extractExpiry(body, receivedAt)
+    fun extractExpiryOnly(
+        body: String,
+        receivedAt: Long = System.currentTimeMillis(),
+        sender: String = "",
+        hints: DateHints = DateHints()
+    ): Long? = resolveExpiry(body, sender, receivedAt, hints).expiresAt
 
     // ─── Helpers: קוד ───
 
@@ -395,6 +452,7 @@ class SmsParser @Inject constructor() {
     private fun currencyOf(token: String): String = when (token.uppercase()) {
         "$", "USD", "דולר" -> "$"
         "€", "EUR", "יורו" -> "€"
+        "£", "GBP" -> "£"
         else -> "₪"
     }
 
@@ -402,20 +460,163 @@ class SmsParser @Inject constructor() {
 
     // ─── Helpers: תאריך ───
 
-    private fun extractExpiry(body: String, receivedAt: Long): Long? {
+    /**
+     * חילוץ תאריך התפוגה (i18n שלב 2 — סולם ההחלטה ב-docs/I18N_ASSESSMENT.md §3.3).
+     *
+     * סדר הבחירה של ה-token לא השתנה: קודם הקשר תפוגה מפורש, ואז תאריך מלא שאינו תאריך הנפקה.
+     * תאריכים במילים ("Dec 31, 2026") מומרים קודם ל-ISO ולכן חד-משמעיים.
+     * לכל token מספרי A/B: אם רק קריאה אחת תקינה — היא נבחרת; אם שתיהן תקינות, הכללים לפי הסדר:
+     * 3) תאריך אחר בהודעה שהוכרע · 4) יש עברית → יום/חודש · 5) סדר שנלמד לשולח ·
+     * 6) רק קריאה אחת סבירה כתפוגה · 7) שולח +1 → חודש/יום · 8) ברירת המחדל (הגדרה), מסומן דו-משמעי.
+     */
+    fun resolveExpiry(
+        body: String,
+        sender: String,
+        receivedAt: Long,
+        hints: DateHints = DateHints()
+    ): ExpiryResolution {
+        val text = normalizeTextualDates(body, receivedAt)
+        val ctx = LadderContext(
+            messageOrder = decidedOrderInMessage(text),
+            hebrew       = HEBREW_LETTER.containsMatchIn(body),
+            senderOrder  = hints.senderOrders[sender],
+            nanpSender   = NANP_SENDER.matches(sender.trim()),
+            fallback     = hints.englishDefault
+        )
         // 1. הקשר תפוגה מפורש
         for (pattern in EXPIRY_CONTEXT_PATTERNS) {
-            for (match in pattern.findAll(body)) {
-                parseDate(match.groupValues[1], receivedAt)?.let { return it }
+            for (match in pattern.findAll(text)) {
+                resolveToken(match.groupValues[1], receivedAt, ctx)?.let { return it }
             }
         }
         // 2. fallback: תאריך מלא שאינו תאריך הנפקה/רכישה
-        for (match in FULL_DATE_TOKEN.findAll(body)) {
-            val before = body.substring((match.range.first - 30).coerceAtLeast(0), match.range.first)
+        for (match in FULL_DATE_TOKEN.findAll(text)) {
+            val before = text.substring((match.range.first - 30).coerceAtLeast(0), match.range.first)
             if (ISSUE_CONTEXT_BEFORE.containsMatchIn(before)) continue
-            parseDate(match.groupValues[1], receivedAt)?.let { return it }
+            resolveToken(match.groupValues[1], receivedAt, ctx)?.let { return it }
         }
-        return null
+        return ExpiryResolution.NONE
+    }
+
+    private class LadderContext(
+        val messageOrder: DateOrder?,
+        val hebrew: Boolean,
+        val senderOrder: DateOrder?,
+        val nanpSender: Boolean,
+        val fallback: DateOrder
+    )
+
+    /** token אחד → תוצאה, או null אם אף קריאה אינה תאריך תקין */
+    private fun resolveToken(token: String, receivedAt: Long, ctx: LadderContext): ExpiryResolution? {
+        val t = token.trim()
+        if (ISO_DATE.matches(t)) return parseDate(t, receivedAt)?.let { ExpiryResolution(it) }
+        val parts = t.split(Regex("[/.\\-]"))
+        if (parts.size !in 2..3) return null
+        val a = parts[0].toInt()
+        val b = parts[1].toInt()
+        val yearPart = parts.getOrNull(2)
+        fun reading(order: DateOrder): Long? {
+            val (day, month) = if (order == DateOrder.DMY) a to b else b to a
+            return parseDate(listOfNotNull("$day", "$month", yearPart).joinToString("/"), receivedAt)
+        }
+        val dmy = reading(DateOrder.DMY)
+        val mdy = if (a == b) dmy else reading(DateOrder.MDY)
+        if (dmy == null && mdy == null) return null
+        if (mdy == null || a == b) return ExpiryResolution(dmy)          // כמו קודם
+        if (dmy == null) return ExpiryResolution(mdy)                     // כלל 2: רק חודש/יום תקין
+
+        fun decided(order: DateOrder) = ExpiryResolution(if (order == DateOrder.DMY) dmy else mdy)
+        ctx.messageOrder?.let { return decided(it) }                      // כלל 3
+        if (ctx.hebrew) return decided(DateOrder.DMY)                     // כלל 4
+        ctx.senderOrder?.let { return decided(it) }                       // כלל 5
+        plausibleOrder(a, b, yearPart, receivedAt)?.let { return decided(it) } // כלל 6
+        if (ctx.nanpSender) return decided(DateOrder.MDY)                 // כלל 7
+        val chosen = ctx.fallback                                         // כלל 8
+        return ExpiryResolution(
+            expiresAt        = if (chosen == DateOrder.DMY) dmy else mdy,
+            ambiguous        = true,
+            alternative      = if (chosen == DateOrder.DMY) mdy else dmy,
+            alternativeOrder = chosen.other
+        )
+    }
+
+    /**
+     * כלל 6: רק אחת הקריאות היא תפוגה סבירה (לא לפני הקבלה, לא יותר מ-6 שנים אחריה).
+     * בלי שנה — בודקים את שתי הקריאות בשנת הקבלה (לפני גלגול לשנה הבאה).
+     */
+    private fun plausibleOrder(a: Int, b: Int, yearPart: String?, receivedAt: Long): DateOrder? {
+        val zone = ZoneId.systemDefault()
+        val year = yearPart?.toInt()?.let { if (it < 100) 2000 + it else it }
+            ?: Instant.ofEpochMilli(receivedAt).atZone(zone).year
+        val latest = Instant.ofEpochMilli(receivedAt).atZone(zone).plusYears(PLAUSIBLE_YEARS).toInstant().toEpochMilli()
+        fun plausible(day: Int, month: Int): Boolean {
+            val millis = safeDate(year, month, day)?.let { endOfDay(it, zone) } ?: return false
+            return millis >= receivedAt - ROLLOVER_GRACE_MS && millis <= latest
+        }
+        val dmyOk = plausible(a, b)
+        val mdyOk = plausible(b, a)
+        return when {
+            dmyOk && !mdyOk -> DateOrder.DMY
+            mdyOk && !dmyOk -> DateOrder.MDY
+            else -> null
+        }
+    }
+
+    /** כלל 3: סדר שהוכרע ע"י token אחר בהודעה (יום > 12 באחד המקומות); סתירה → null */
+    private fun decidedOrderInMessage(text: String): DateOrder? {
+        var dmy = false
+        var mdy = false
+        for (m in Regex("""(?<![\d/.\-])$DATE$DATE_END""").findAll(text)) {
+            val t = m.groupValues[1]
+            if (ISO_DATE.matches(t)) continue
+            val p = t.split(Regex("[/.\\-]"))
+            val a = p[0].toIntOrNull() ?: continue
+            val b = p.getOrNull(1)?.toIntOrNull() ?: continue
+            if (a > 12 && b in 1..12) dmy = true
+            if (b > 12 && a in 1..12) mdy = true
+        }
+        return when {
+            dmy && !mdy -> DateOrder.DMY
+            mdy && !dmy -> DateOrder.MDY
+            else -> null
+        }
+    }
+
+    /**
+     * תאריכים באנגלית במילים → ISO (חד-משמעי). בלי שנה: המופע הבא, ורק אחרי הקשר תפוגה
+     * (כמו תאריך מספרי בלי שנה — לא נלקח כ-fallback בלי הקשר). תאריך לא תקין נשאר כמו שהוא.
+     */
+    private fun normalizeTextualDates(body: String, receivedAt: Long): String {
+        if (!body.any { it.isLetter() && it.code < 128 }) return body
+        fun toIso(day: Int, monthName: String, yearText: String?, start: Int, text: String): String? {
+            val month = monthNumber(monthName) ?: return null
+            if (yearText != null) {
+                val year = yearText.toInt()
+                if (year !in 2000..2099 || safeDate(year, month, day) == null) return null
+                return "%04d-%02d-%02d".format(Locale.ROOT, year, month, day)
+            }
+            val before = text.substring((start - 30).coerceAtLeast(0), start)
+            if (!TEXT_DATE_EXPIRY_CONTEXT.containsMatchIn(before)) return null
+            val millis = parseDate("$day/$month", receivedAt) ?: return null
+            val d = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+            return "%04d-%02d-%02d".format(Locale.ROOT, d.year, d.monthValue, d.dayOfMonth)
+        }
+        var text = TEXT_DATE_MONTH_FIRST.replace(body) { m ->
+            toIso(m.groupValues[2].toInt(), m.groupValues[1], m.groupValues[3].ifEmpty { null }, m.range.first, body)
+                ?: m.value
+        }
+        val afterFirst = text
+        text = TEXT_DATE_DAY_FIRST.replace(afterFirst) { m ->
+            toIso(m.groupValues[1].toInt(), m.groupValues[2], m.groupValues[3].ifEmpty { null }, m.range.first, afterFirst)
+                ?: m.value
+        }
+        return text
+    }
+
+    private fun monthNumber(name: String): Int? = when (name.lowercase().take(3)) {
+        "jan" -> 1; "feb" -> 2; "mar" -> 3; "apr" -> 4; "may" -> 5; "jun" -> 6
+        "jul" -> 7; "aug" -> 8; "sep" -> 9; "oct" -> 10; "nov" -> 11; "dec" -> 12
+        else -> null
     }
 
     /**
@@ -504,7 +705,9 @@ data class ParsedSmsData(
     val websiteUrl: String?,
     val expiresAt: Long?,
     val confidence: Float,
-    val requiresUserConfirmation: Boolean
+    val requiresUserConfirmation: Boolean,
+    /** תאריך מספרי שאפשר לקרוא גם כחודש/יום ואף כלל לא הכריע (I5) — רק לידיעה; לא משפיע על confidence */
+    val expiryAmbiguous: Boolean = false
 )
 
 /** pattern לחילוץ קוד + סוג הראיה שהוא מספק */

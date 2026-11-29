@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup / restore messages. Errors never quote file content (codes / message text). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="backup_error_read_data">Reading the data for the backup failed</string>
+    <string name="backup_error_open_for_write">The file could not be opened for writing</string>
+    <string name="backup_error_write">Writing the backup file failed</string>
+
+    <string name="restore_error_read_file">The file could not be read</string>
+    <string name="restore_error_too_large">The file is too large for a Qponix backup</string>
+    <string name="restore_error_transaction">Restore failed — no data was changed</string>
+
+    <string name="restore_error_not_json">The backup file is damaged or not a JSON file</string>
+    <string name="restore_error_invalid">The backup file is not valid</string>
+    <string name="restore_error_unsupported_version">Unsupported backup format (version=%1$d)</string>
+    <string name="restore_error_missing_coupons">The file has no coupon list</string>
+    <string name="restore_error_usage_list">The usage history list is not valid</string>
+    <string name="restore_error_coupon">Coupon #%1$d in the file is not valid (%2$s)</string>
+    <string name="restore_error_log">Usage record #%1$d in the file is not valid (%2$s)</string>
+    <string name="restore_field_structure">structure</string>
+    <string name="restore_field_duplicate_id">duplicate id</string>
+    <string name="restore_field_missing_coupon">coupon not in file</string>
+    <string name="restore_field_code">code</string>
+    <string name="restore_field_empty_code">empty code</string>
+    <string name="restore_field_sender">sender</string>
+    <string name="restore_field_received_at">received date</string>
+    <string name="restore_field_created_at">created date</string>
+    <string name="restore_field_updated_at">updated date</string>
+    <string name="restore_field_expires_at">expiry date</string>
+    <string name="restore_field_amount">amount</string>
+    <string name="restore_field_balance">balance</string>
+    <string name="restore_field_confidence">confidence</string>
+    <string name="restore_field_status">status</string>
+    <string name="restore_field_id">id</string>
+    <string name="restore_field_coupon">coupon</string>
+    <string name="restore_field_date">date</string>
+
+    <string name="backup_saved">Backup saved: %1$s, %2$s</string>
+    <string name="backup_export_cancelled">Export cancelled — no file was saved</string>
+    <string name="restore_done">Restored %1$s and %2$s</string>
+    <string name="restore_done_with_skipped">Restored %1$s and %2$s (existing skipped: %3$d)</string>
+    <plurals name="rescan_updated">
+        <item quantity="one">1 coupon updated with an expiry date ✓</item>
+        <item quantity="other">%d coupons updated with an expiry date ✓</item>
+    </plurals>
+    <string name="rescan_none">No coupons to update (checked: %1$d)</string>
+    <string name="rescan_failed">Rescan failed</string>
+
+    <plurals name="coupons_count">
+        <item quantity="one">1 coupon</item>
+        <item quantity="other">%d coupons</item>
+    </plurals>
+    <plurals name="usage_logs_count">
+        <item quantity="one">1 usage record</item>
+        <item quantity="other">%d usage records</item>
+    </plurals>
+</resources>

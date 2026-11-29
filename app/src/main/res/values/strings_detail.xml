@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- מסך פרטי קופון (DetailScreen / DetailViewModel) -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <!-- דיאלוג מימוש -->
+    <string name="detail_mark_used_title">{gender, select, male {סמן כממומש?} female {סמני כממומש?} other {לסמן כממומש?}}</string>
+    <string name="detail_mark_used_text">הקופון יועבר לארכיון. ניתן לצפות בו בארכיון.</string>
+    <string name="detail_mark_used_confirm">מימשתי</string>
+
+    <!-- כותרת -->
+    <string name="detail_title">פרטי קופון</string>
+    <string name="detail_pager_position">קופון %1$d מתוך %2$d \u0020•\u0020 {gender, select, male {החלק לניווט} female {החליקי לניווט} other {החלקה לניווט}}</string>
+    <string name="detail_not_found">הקופון לא נמצא (ייתכן שנמחק)</string>
+    <string name="detail_cannot_open_link">לא ניתן לפתוח את הקישור</string>
+
+    <!-- גוף -->
+    <string name="detail_usage_history">היסטוריית שימושים</string>
+    <string name="detail_coupon_code">קוד קופון</string>
+    <string name="detail_original_amount">סכום מקורי</string>
+    <string name="detail_balance">יתרה</string>
+    <string name="detail_sender">שולח</string>
+    <string name="detail_received">התקבל</string>
+    <string name="detail_valid_until">תוקף עד</string>
+    <string name="detail_validity">תוקף</string>
+    <string name="detail_expired_one_year">פג — עברה שנה מהקבלה</string>
+    <string name="detail_notes">הערות</string>
+    <string name="detail_original_sms">הודעת SMS מקורית</string>
+
+    <!-- מצבים ופעולות -->
+    <string name="detail_banner_used">הקופון מומש — לצפייה בלבד</string>
+    <string name="detail_banner_deleted">הקופון נמחק — יש לשחזר אותו לפני כל פעולה</string>
+    <string name="detail_restore_coupon">{gender, select, male {שחזר קופון} female {שחזרי קופון} other {שחזור קופון}}</string>
+    <string name="detail_update_balance">{gender, select, male {עדכן יתרה} female {עדכני יתרה} other {עדכון יתרה}}</string>
+    <string name="detail_open_redeem_site">{gender, select, male {פתח אתר מימוש} female {פתחי אתר מימוש} other {פתיחת אתר מימוש}}</string>
+
+    <!-- היסטוריית שימוש -->
+    <string name="detail_log_correction">תיקון יתרה</string>
+    <string name="detail_log_used">נוצל: %1$s</string>
+    <!-- %1$s = יתרה, %2$s = תאריך ושעה -->
+    <string name="detail_log_balance_after">יתרה לאחר מכן: %1$s \u0020•\u0020 %2$s</string>
+
+    <!-- דיאלוג עדכון פרטים -->
+    <!-- תאריך דו-משמעי בהודעה (i18n — החלטה I5). %1$s = התאריך בקריאה השנייה, החודש במילים -->
+    <string name="detail_expiry_maybe_mdy">ייתכן שהתאריך בהודעה כתוב כחודש/יום (בסגנון אמריקאי). אם כן — התוקף הוא %1$s.</string>
+    <string name="detail_expiry_maybe_dmy">ייתכן שהתאריך בהודעה כתוב כיום/חודש. אם כן — התוקף הוא %1$s.</string>
+    <string name="detail_expiry_use_alternative">{gender, select, male {עדכן לתאריך הזה} female {עדכני לתאריך הזה} other {עדכון לתאריך הזה}}</string>
+
+    <string name="detail_edit_title">עדכון פרטים</string>
+    <string name="detail_edit_new_balance">יתרה חדשה (%1$s)</string>
+    <string name="detail_edit_expiry">תאריך תפוגה (ריק = ללא תוקף)</string>
+    <string name="detail_edit_note">הערה (תופיע בהיסטוריית השימושים)</string>
+    <string name="detail_edit_balance_required">יש להזין יתרה (0 ומעלה)</string>
+
+    <!-- הודעות (DetailViewModel) -->
+    <string name="detail_msg_updated">הפרטים עודכנו</string>
+    <string name="detail_msg_updated_balance">הפרטים עודכנו — יתרה: %1$s</string>
+    <string name="detail_msg_no_change">לא בוצע שינוי</string>
+    <string name="detail_error_not_editable">לא ניתן לערוך קופון ממומש או מחוק</string>
+    <string name="detail_error_not_found">הקופון לא נמצא</string>
+    <string name="detail_error_save_failed">השמירה נכשלה — לא בוצע שינוי. {gender, select, male {נסה שוב.} female {נסי שוב.} other {אפשר לנסות שוב.}}</string>
+    <string name="detail_msg_already_closed">הקופון כבר מומש או נמחק</string>
+    <string name="detail_msg_action_failed">הפעולה נכשלה</string>
+    <string name="detail_msg_delete_failed">המחיקה נכשלה</string>
+    <string name="detail_msg_restored">הקופון שוחזר</string>
+    <string name="detail_msg_restore_failed">השחזור נכשל</string>
+</resources>

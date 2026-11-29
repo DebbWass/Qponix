@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="keywords_title">Keywords</string>
+    <string name="keywords_detect_title">Coupon keywords</string>
+    <string name="keywords_detect_sub">Words that make an SMS / WhatsApp message count as a coupon</string>
+    <string name="keywords_new_placeholder">New word…</string>
+    <string name="keywords_add">Add</string>
+    <string name="keywords_remove">Remove</string>
+    <string name="keywords_empty">No custom keywords — add words to improve detection</string>
+    <string name="keywords_blacklist_title">Blocklist</string>
+    <string name="keywords_blacklist_sub">Messages containing these words are filtered out automatically</string>
+    <string name="keywords_block_placeholder">Word to block…</string>
+    <string name="keywords_block_add">Add to blocklist</string>
+    <string name="keywords_blacklist_empty">No custom blocked words</string>
+
+    <string name="stats_title">Statistics</string>
+    <string name="stats_refresh">Refresh</string>
+    <string name="stats_total_saved">Total saved</string>
+    <string name="stats_value_lost">Value lost</string>
+    <string name="stats_active">Active coupons</string>
+    <string name="stats_expired">Expired</string>
+    <string name="stats_used">Coupons used</string>
+    <string name="stats_top_merchants">Popular businesses</string>
+    <string name="stats_monthly_usage">Monthly usage</string>
+    <string name="stats_empty_title">No data yet</string>
+    <string name="stats_empty_sub">Use coupons to see statistics</string>
+    <plurals name="stats_times_count">
+        <item quantity="one">once</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+</resources>

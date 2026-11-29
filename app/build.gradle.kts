@@ -52,6 +52,14 @@ android {
         buildConfig = true
     }
 
+    // שפת אפליקציה לפי בחירה (עברית / אנגלית): ב-App Bundle Play מפצל משאבים לפי שפת המכשיר,
+    // ואז משתמש בטלפון עברי שבוחר English לא היה מקבל את משאבי האנגלית. שתי השפות קטנות — בלי פיצול.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     testOptions {
         unitTests {
             isReturnDefaultValues = true   // מונע RuntimeException מ-android.util.Log בטסטים
@@ -73,6 +81,8 @@ dependencies {
 
     // ─── Activity & Lifecycle ───
     implementation(libs.activity.compose)
+    // Per-app language (AppCompatDelegate.setApplicationLocales) — גם ב-API 26–32
+    implementation(libs.appcompat)
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)

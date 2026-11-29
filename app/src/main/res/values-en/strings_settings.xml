@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="settings_title">Settings</string>
+
+    <!-- Display -->
+    <string name="settings_section_display">Display</string>
+    <string name="settings_gender_title">Form of address</string>
+    <string name="settings_gender_sub">How Hebrew texts address you</string>
+    <string name="settings_gender_male">Male</string>
+    <string name="settings_gender_female">Female</string>
+    <string name="settings_gender_other">Other (neutral)</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_sub">The language of the app. Coupons and messages are always shown as received.</string>
+    <string name="settings_language_system">Phone language</string>
+
+    <!-- Notifications -->
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_new_coupon_notifications">New coupon notifications</string>
+    <string name="settings_new_coupon_notifications_sub">When a coupon arrives by SMS or WhatsApp, including coupons waiting for your approval</string>
+    <string name="settings_expiry_reminders">Expiry reminders</string>
+    <string name="settings_expiry_reminders_sub">Notify me when an approved coupon is about to expire</string>
+    <string name="settings_days_before">Days before expiry</string>
+    <string name="settings_rescan_title">Rescan expiry dates</string>
+    <string name="settings_rescan_sub">Updates coupons imported before date detection was improved</string>
+    <string name="settings_rescan_button">Rescan</string>
+    <string name="settings_notif_blocked_permission">Blocked: notification permission was not granted</string>
+    <string name="settings_notif_blocked_app">Blocked: Qponix notifications are turned off in the device settings</string>
+    <string name="settings_notif_blocked_channel">Blocked: this notification type is turned off in the device settings</string>
+
+    <!-- Backup -->
+    <string name="settings_section_backup">Backup &amp; restore</string>
+    <string name="settings_backup_manual">Manual backup to a file</string>
+    <string name="settings_backup_description">Export to a JSON file in a location you choose, and restore from it. The file contains all coupons (including pending and deleted ones) and the usage history; settings are not included. The app does not back up to the cloud and does not back up automatically.</string>
+    <string name="settings_last_backup">Last backup: %1$s</string>
+    <string name="settings_export_button">Export to file</string>
+    <string name="settings_restore_button">Restore from file</string>
+    <string name="settings_export_dialog_title">What does the backup file contain?</string>
+    <string name="settings_export_dialog_contents">• All coupons — including redemption codes, balances and dates (also pending and deleted)\n• The usage history\n• Not included: app settings</string>
+    <string name="settings_export_dialog_warning">The file is not encrypted. Anyone who gets it can see your coupon codes — keep it in a safe place.</string>
+    <string name="settings_export_include_raw">Include the original message text</string>
+    <string name="settings_export_include_raw_sub">Needed to rescan dates after a restore</string>
+    <string name="settings_export_choose_location">Choose where to save</string>
+
+    <!-- SMS permissions -->
+    <string name="settings_section_sms">SMS permissions</string>
+    <string name="settings_sms_read">Scan existing messages</string>
+    <string name="settings_sms_receive">Receive new messages in real time</string>
+    <string name="settings_sms_blocked_hint">If the request does not appear, the permission was blocked. Allow it in the app settings (for apps installed outside the store on Android 13+, you may first need to allow «Restricted settings»).</string>
+    <string name="settings_request_permissions">Request permissions</string>
+    <string name="settings_app_settings">App settings</string>
+    <string name="settings_permission_granted">Granted</string>
+    <string name="settings_permission_denied">Not granted</string>
+
+    <!-- Keywords / statistics -->
+    <string name="settings_section_keywords">Keywords</string>
+    <string name="settings_manage_keywords">Manage keywords</string>
+    <string name="settings_manage_keywords_sub">Add or remove words used to detect coupons</string>
+    <string name="settings_section_statistics">Statistics</string>
+    <string name="settings_english_dates_title">Dates in English messages</string>
+    <string name="settings_english_dates_sub">When a date like 05/06 could be read both ways and the message gives no other hint</string>
+    <string name="settings_english_dates_dmy">Day/month (31/12)</string>
+    <string name="settings_english_dates_mdy">Month/day (12/31)</string>
+    <string name="settings_view_statistics">View statistics</string>
+    <string name="settings_view_statistics_sub">Savings, expired coupons, popular businesses</string>
+
+    <!-- WhatsApp -->
+    <string name="settings_whatsapp_toggle">Read coupons from WhatsApp</string>
+    <string name="settings_whatsapp_toggle_sub">Detects coupons in WhatsApp and WhatsApp Business notifications automatically</string>
+    <string name="settings_whatsapp_service_off">The Qponix accessibility service is off — WhatsApp coupons will not be captured</string>
+    <string name="settings_whatsapp_enable">Enable</string>
+    <string name="settings_whatsapp_howto">How to enable:</string>
+    <string name="settings_whatsapp_step1">1. Choose «Accessibility services»</string>
+    <string name="settings_whatsapp_step2">2. Find «Qponix» in the list</string>
+    <string name="settings_whatsapp_step3">3. Turn the service on and confirm</string>
+    <string name="settings_whatsapp_step4">4. Return to the app — every coupon that arrives on WhatsApp will be detected automatically</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English UI strings. Coupon content (code, sender, message text) is never translated. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="accessibility_service_description">Lets Qponix detect coupons in incoming WhatsApp messages</string>
+
+    <!-- Shared actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_enter">Open</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_restore">Restore</string>
+
+    <string name="coupon_code_copied">Code copied ✓</string>
+
+    <!-- Coupon card -->
+    <string name="card_expired">Expired</string>
+    <string name="card_expiring_soon">Expiring soon</string>
+    <string name="card_until">Until %1$s</string>
+    <string name="card_options">Options</string>
+    <string name="card_mark_used">Mark as used ✓</string>
+
+    <!-- Date field -->
+    <string name="date_picker_ok">OK</string>
+    <string name="date_picker_open">Pick a date</string>
+
+    <!-- Splash -->
+    <string name="splash_tagline">All your coupons, in one place</string>
+
+    <!-- Shared input errors -->
+    <string name="error_invalid_amount">Invalid amount (e.g. 99.95)</string>
+    <string name="error_invalid_date">Invalid date (DD/MM/YYYY)</string>
+
+    <!-- Stored markers, shown in the UI language (the stored value never changes) -->
+    <string name="sender_manual">Manual</string>
+
+    <plurals name="days_count">
+        <item quantity="one">1 day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+</resources>

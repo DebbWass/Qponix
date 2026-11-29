@@ -2,11 +2,16 @@ package com.cupons.sms.ui.screens.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cupons.sms.R
 import com.cupons.sms.domain.model.Coupon
 import com.cupons.sms.domain.model.EditOutcome
 import com.cupons.sms.domain.model.ExpiryEdit
 import com.cupons.sms.domain.model.UsageLog
+import com.cupons.sms.data.prefs.AppPreferences
+import com.cupons.sms.data.sms.DateOrder
+import com.cupons.sms.data.sms.SmsParser
 import com.cupons.sms.domain.repository.CouponRepository
+import com.cupons.sms.util.UiText
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -27,6 +32,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
     private val repository: CouponRepository,
+    private val parser: SmsParser,
+    private val prefs: AppPreferences,
     @Assisted val couponId: Long
 ) : ViewModel() {
 
@@ -49,12 +56,44 @@ class DetailViewModel @AssistedInject constructor(
 
     private suspend fun reloadCoupon() {
         val coupon = repository.getCouponById(couponId)
+        val suggestion = expirySuggestion(coupon)
         _uiState.update {
             it.copy(
-                coupon    = coupon,
-                isLoading = false,
-                notFound  = coupon == null
+                coupon           = coupon,
+                isLoading        = false,
+                notFound         = coupon == null,
+                expirySuggestion = suggestion
             )
+        }
+    }
+
+    /**
+     * תאריך דו-משמעי (i18n — החלטה I5): אם התאריך השמור הוא בדיוק ברירת המחדל שהמפענח בחר כשאף כלל
+     * לא הכריע, מציעים את הקריאה השנייה (יום/חודש ↔ חודש/יום). תאריך שהמשתמש ערך בעצמו — לא נוגעים.
+     */
+    private suspend fun expirySuggestion(coupon: Coupon?): ExpirySuggestion? {
+        if (coupon == null || !coupon.canEdit) return null
+        val body = coupon.rawSmsBody ?: return null
+        val current = coupon.expiresAt ?: return null
+        val resolution = runCatchingNonCancel {
+            parser.resolveExpiry(body, coupon.sender, coupon.receivedAt, prefs.dateHints())
+        } ?: return null
+        if (!resolution.ambiguous || resolution.expiresAt != current) return null
+        val alternative = resolution.alternative ?: return null
+        val order = resolution.alternativeOrder ?: return null
+        return ExpirySuggestion(alternative, order)
+    }
+
+    /**
+     * המשתמש בחר בקריאה השנייה של התאריך: מעדכן את התוקף (אותו מסלול אטומי של עריכה)
+     * וזוכר את סדר התאריכים של השולח — הודעות הבאות ממנו יפוענחו כך אוטומטית.
+     */
+    fun applyExpirySuggestion() {
+        val suggestion = _uiState.value.expirySuggestion ?: return
+        val sender = _uiState.value.coupon?.sender ?: return
+        viewModelScope.launch {
+            runCatchingNonCancel { prefs.setSenderDateOrder(sender, suggestion.order) }
+            updateDetailsAndBalance(newBalance = null, note = null, expiry = ExpiryEdit.Set(suggestion.alternative))
         }
     }
 
@@ -99,31 +138,31 @@ class DetailViewModel @AssistedInject constructor(
                     EditOutcome.NO_CHANGE -> it.copy(
                         isSaving           = false,
                         editCompletedCount = it.editCompletedCount + 1,
-                        successMessage     = "לא בוצע שינוי"
+                        successMessage     = UiText.res(R.string.detail_msg_no_change)
                     )
                     EditOutcome.NOT_ALLOWED -> it.copy(
                         isSaving  = false,
-                        editError = "לא ניתן לערוך קופון ממומש או מחוק"
+                        editError = UiText.res(R.string.detail_error_not_editable)
                     )
                     EditOutcome.NOT_FOUND -> it.copy(
                         isSaving  = false,
-                        editError = "הקופון לא נמצא"
+                        editError = UiText.res(R.string.detail_error_not_found)
                     )
                     null -> it.copy(
                         isSaving  = false,
-                        editError = "השמירה נכשלה — לא בוצע שינוי. נסה שוב."
+                        editError = UiText.res(R.string.detail_error_save_failed)
                     )
                 }
             }
         }
     }
 
-    private fun buildSuccessMessage(coupon: Coupon?): String {
+    private fun buildSuccessMessage(coupon: Coupon?): UiText {
         val balance = coupon?.displayBalance
         return if (coupon != null && balance != null) {
-            "הפרטים עודכנו — יתרה: ${coupon.formatAmount(balance)}"
+            UiText.res(R.string.detail_msg_updated_balance, coupon.formatAmount(balance))
         } else {
-            "הפרטים עודכנו"
+            UiText.res(R.string.detail_msg_updated)
         }
     }
 
@@ -133,9 +172,9 @@ class DetailViewModel @AssistedInject constructor(
                 EditOutcome.UPDATED -> _uiState.update { it.copy(isMarkedUsed = true) }
                 EditOutcome.NOT_ALLOWED -> {
                     reloadCoupon()
-                    _uiState.update { it.copy(successMessage = "הקופון כבר מומש או נמחק") }
+                    _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_already_closed)) }
                 }
-                else -> _uiState.update { it.copy(successMessage = "הפעולה נכשלה") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_action_failed)) }
             }
         }
     }
@@ -145,7 +184,7 @@ class DetailViewModel @AssistedInject constructor(
             when (runCatchingNonCancel { repository.deleteCoupon(couponId) }) {
                 EditOutcome.UPDATED -> _uiState.update { it.copy(isDeleted = true) }
                 EditOutcome.NOT_ALLOWED -> reloadCoupon()
-                else -> _uiState.update { it.copy(successMessage = "המחיקה נכשלה") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_delete_failed)) }
             }
         }
     }
@@ -156,10 +195,10 @@ class DetailViewModel @AssistedInject constructor(
             when (runCatchingNonCancel { repository.restoreCoupon(couponId) }) {
                 EditOutcome.UPDATED -> {
                     reloadCoupon()
-                    _uiState.update { it.copy(successMessage = "הקופון שוחזר") }
+                    _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_restored)) }
                 }
                 EditOutcome.NOT_ALLOWED -> reloadCoupon()
-                else -> _uiState.update { it.copy(successMessage = "השחזור נכשל") }
+                else -> _uiState.update { it.copy(successMessage = UiText.res(R.string.detail_msg_restore_failed)) }
             }
         }
     }
@@ -179,7 +218,7 @@ class DetailViewModel @AssistedInject constructor(
         _uiState.update { it.copy(editError = null) }
     }
 
-    private inline fun runCatchingNonCancel(block: () -> EditOutcome): EditOutcome? =
+    private inline fun <T> runCatchingNonCancel(block: () -> T): T? =
         try {
             block()
         } catch (e: CancellationException) {
@@ -196,11 +235,16 @@ data class DetailUiState(
     val notFound: Boolean = false,
     val isMarkedUsed: Boolean = false,
     val isDeleted: Boolean = false,
-    val successMessage: String? = null,
+    val successMessage: UiText? = null,
     /** שמירת עריכה בתהליך — חוסם לחיצה כפולה */
     val isSaving: Boolean = false,
     /** שגיאת שמירה — הדיאלוג נשאר פתוח עם הערכים שהוזנו */
-    val editError: String? = null,
+    val editError: UiText? = null,
     /** עולה בכל שמירה שהסתיימה בהצלחה — המסך סוגר את הדיאלוג כשהערך משתנה */
-    val editCompletedCount: Int = 0
+    val editCompletedCount: Int = 0,
+    /** הצעה לקרוא את התאריך בסדר השני (יום/חודש ↔ חודש/יום) — רק לתאריך דו-משמעי שלא נערך */
+    val expirySuggestion: ExpirySuggestion? = null
 )
+
+/** @param alternative התאריך בקריאה השנייה · @param order הסדר שלה (נשמר לשולח אם נבחר) */
+data class ExpirySuggestion(val alternative: Long, val order: DateOrder)

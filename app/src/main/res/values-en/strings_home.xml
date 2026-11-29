@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="tab_active">Active</string>
+    <string name="tab_expiring_soon">Expiring</string>
+    <string name="tab_expired">Expired</string>
+    <string name="tab_archived">Archive</string>
+    <string name="tab_deleted">Deleted</string>
+
+    <string name="home_sort">Sort</string>
+    <string name="sort_date_desc">Date (newest first)</string>
+    <string name="sort_date_asc">Date (oldest first)</string>
+    <string name="sort_amount_desc">Amount (high to low)</string>
+    <string name="sort_amount_asc">Amount (low to high)</string>
+    <string name="sort_merchant">Business name</string>
+    <string name="home_search_placeholder">Search by code, name, text…</string>
+
+    <string name="home_add_manual">Add manually</string>
+    <string name="home_cancel_scan">Cancel scan</string>
+    <string name="home_scan_sms">Scan SMS</string>
+
+    <string name="home_selected_count">Selected: %1$d</string>
+    <string name="home_unselect_all">Unselect all</string>
+    <string name="home_select_all">All</string>
+    <string name="home_delete_selected">Delete (%1$d)</string>
+
+    <plurals name="home_pending_title">
+        <item quantity="one">1 item to review</item>
+        <item quantity="other">%d items to review</item>
+    </plurals>
+    <string name="home_pending_code">Code: %1$s</string>
+    <string name="home_confidence_percent">%1$d%%</string>
+    <string name="home_pending_approve">Approve ✓</string>
+    <string name="home_pending_reject">Reject</string>
+
+    <string name="empty_active_title">No active coupons</string>
+    <string name="empty_active_sub">Tap the SMS button to scan</string>
+    <string name="empty_expiring_title">No coupons about to expire</string>
+    <string name="empty_expiring_sub">All your coupons are still far from expiring</string>
+    <string name="empty_expired_title">No expired coupons</string>
+    <string name="empty_expired_sub">All your coupons are still valid</string>
+    <string name="empty_archived_title">The archive is empty</string>
+    <string name="empty_archived_sub">Used coupons will appear here</string>
+    <string name="empty_deleted_title">No deleted coupons</string>
+    <string name="empty_deleted_sub">Deleted coupons will appear here</string>
+
+    <string name="scan_cancelled">Scan cancelled — coupons already saved were kept</string>
+    <string name="scan_failed">Scan failed — the messages could not be read</string>
+    <string name="scan_permission_denied">No permission to read SMS messages — nothing was scanned</string>
+    <string name="scan_realtime_disabled">Real-time SMS intake is off (no permission) — you can enable it in Settings</string>
+    <string name="scan_found_new_and_pending">New coupons: %1$d · waiting for your approval: %2$d</string>
+    <plurals name="scan_found_new">
+        <item quantity="one">Found 1 new coupon ✓</item>
+        <item quantity="other">Found %d new coupons ✓</item>
+    </plurals>
+    <plurals name="scan_found_pending">
+        <item quantity="one">Found 1 item waiting for your approval</item>
+        <item quantity="other">Found %d items waiting for your approval</item>
+    </plurals>
+    <string name="scan_found_none">No new coupons found</string>
+    <string name="scan_partial">%1$s (some messages could not be read)</string>
+    <string name="scan_no_new_messages">No new SMS messages with coupons</string>
+</resources>

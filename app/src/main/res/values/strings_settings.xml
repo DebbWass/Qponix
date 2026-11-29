@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- מסך ההגדרות (SettingsScreen) -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="iw">
+    <string name="settings_title">הגדרות</string>
+
+    <!-- תצוגה: לשון הפנייה (ניסוח ניטרלי בכוונה — המסך הזה מוצג לפני הבחירה) -->
+    <string name="settings_section_display">תצוגה</string>
+    <string name="settings_gender_title">פנייה בממשק</string>
+    <string name="settings_gender_sub">צורת הפנייה בטקסטים בעברית</string>
+    <string name="settings_gender_male">זכר</string>
+    <string name="settings_gender_female">נקבה</string>
+    <string name="settings_gender_other">אחר (ניטרלי)</string>
+    <string name="settings_language_title">שפה</string>
+    <string name="settings_language_sub">שפת האפליקציה. קופונים והודעות מוצגים תמיד כפי שהתקבלו.</string>
+    <string name="settings_language_system">לפי שפת הטלפון</string>
+    <!-- שמות השפות מוצגים תמיד בשפתן -->
+    <string name="language_name_hebrew" translatable="false">עברית</string>
+    <string name="language_name_english" translatable="false">English</string>
+
+    <!-- התראות -->
+    <string name="settings_section_notifications">התראות</string>
+    <string name="settings_new_coupon_notifications">התראות על קופון חדש</string>
+    <string name="settings_new_coupon_notifications_sub">כשמתקבל קופון ב-SMS או ב-WhatsApp, כולל קופונים שממתינים לאישורך</string>
+    <string name="settings_expiry_reminders">תזכורות פקיעת תוקף</string>
+    <string name="settings_expiry_reminders_sub">התראה כשקופון מאושר עומד לפוג</string>
+    <string name="settings_days_before">ימים לפני פקיעה</string>
+    <string name="settings_rescan_title">{gender, select, male {סרוק מחדש תאריכי תפוגה} female {סרקי מחדש תאריכי תפוגה} other {סריקה מחדש של תאריכי תפוגה}}</string>
+    <string name="settings_rescan_sub">מעדכן קופונים שיובאו לפני שיפור זיהוי התאריכים</string>
+    <string name="settings_rescan_button">{gender, select, male {סרוק מחדש} female {סרקי מחדש} other {סריקה מחדש}}</string>
+    <string name="settings_notif_blocked_permission">חסום: לא ניתנה הרשאה להצגת התראות</string>
+    <string name="settings_notif_blocked_app">חסום: ההתראות של Qponix כבויות בהגדרות המכשיר</string>
+    <string name="settings_notif_blocked_channel">חסום: סוג ההתראה הזה כבוי בהגדרות המכשיר</string>
+
+    <!-- גיבוי -->
+    <string name="settings_section_backup">גיבוי ושחזור</string>
+    <string name="settings_backup_manual">גיבוי ידני לקובץ</string>
+    <string name="settings_backup_description">ייצוא לקובץ JSON {gender, select, male {במיקום שתבחר} female {במיקום שתבחרי} other {במיקום לבחירתך}}, ושחזור ממנו. הקובץ כולל את כל הקופונים (גם ממתינים ומחוקים) ואת היסטוריית השימוש; ההגדרות אינן נכללות. האפליקציה אינה מגבה לענן ואינה מגבה אוטומטית.</string>
+    <string name="settings_last_backup">גיבוי אחרון: %1$s</string>
+    <string name="settings_export_button">{gender, select, male {ייצא לקובץ} female {ייצאי לקובץ} other {ייצוא לקובץ}}</string>
+    <string name="settings_restore_button">{gender, select, male {שחזר מקובץ} female {שחזרי מקובץ} other {שחזור מקובץ}}</string>
+    <string name="settings_export_dialog_title">מה נשמר בקובץ הגיבוי?</string>
+    <string name="settings_export_dialog_contents">• כל הקופונים — כולל קודי המימוש, יתרות ותאריכים (גם ממתינים ומחוקים)\n• היסטוריית השימוש\n• לא נכללות: הגדרות האפליקציה</string>
+    <string name="settings_export_dialog_warning">הקובץ אינו מוצפן. כל מי שיקבל אותו יוכל לראות את קודי הקופונים — {gender, select, male {שמור אותו במקום בטוח.} female {שמרי אותו במקום בטוח.} other {מומלץ לשמור אותו במקום בטוח.}}</string>
+    <string name="settings_export_include_raw">{gender, select, male {כלול את טקסט ההודעות המקוריות} female {כללי את טקסט ההודעות המקוריות} other {הכללת טקסט ההודעות המקוריות}}</string>
+    <string name="settings_export_include_raw_sub">נדרש לסריקה מחדש של תאריכים אחרי שחזור</string>
+    <string name="settings_export_choose_location">{gender, select, male {בחר מיקום לשמירה} female {בחרי מיקום לשמירה} other {בחירת מיקום לשמירה}}</string>
+
+    <!-- הרשאות SMS -->
+    <string name="settings_section_sms">הרשאות SMS</string>
+    <string name="settings_sms_read">סריקת הודעות קיימות</string>
+    <string name="settings_sms_receive">קליטת הודעות חדשות בזמן אמת</string>
+    <string name="settings_sms_blocked_hint">אם הבקשה לא מופיעה — ההרשאה נחסמה. יש לאפשר אותה בהגדרות האפליקציה (בהתקנה מחוץ לחנות ב-Android 13+ ייתכן שצריך קודם לאשר «הגדרות מוגבלות»).</string>
+    <string name="settings_request_permissions">{gender, select, male {בקש הרשאות} female {בקשי הרשאות} other {בקשת הרשאות}}</string>
+    <string name="settings_app_settings">הגדרות האפליקציה</string>
+    <string name="settings_permission_granted">מאושר</string>
+    <string name="settings_permission_denied">לא מאושר</string>
+
+    <!-- מילות מפתח / סטטיסטיקות -->
+    <string name="settings_section_keywords">מילות מפתח</string>
+    <string name="settings_manage_keywords">ניהול מילות מפתח</string>
+    <string name="settings_manage_keywords_sub">הוספה/הסרה של מילים לזיהוי קופונים</string>
+    <string name="settings_section_statistics">סטטיסטיקות</string>
+    <!-- תאריכים בהודעות באנגלית (i18n — החלטה I5) -->
+    <string name="settings_english_dates_title">תאריכים בהודעות באנגלית</string>
+    <string name="settings_english_dates_sub">כשתאריך כמו 05/06 יכול להתפרש בשתי דרכים ואין רמז אחר בהודעה</string>
+    <string name="settings_english_dates_dmy">יום/חודש (31/12)</string>
+    <string name="settings_english_dates_mdy">חודש/יום (12/31)</string>
+    <string name="settings_view_statistics">צפייה בסטטיסטיקות</string>
+    <string name="settings_view_statistics_sub">חיסכון, קופונים שפגו, בתי עסק פופולריים</string>
+
+    <!-- WhatsApp -->
+    <string name="settings_section_whatsapp" translatable="false">WhatsApp</string>
+    <string name="settings_whatsapp_toggle">קריאת קופונים מ-WhatsApp</string>
+    <string name="settings_whatsapp_toggle_sub">יזהה קופונים בהתראות WhatsApp ו-WhatsApp Business אוטומטית</string>
+    <string name="settings_whatsapp_service_off">שירות הנגישות של Qponix כבוי — קופונים מ-WhatsApp לא ייקלטו</string>
+    <string name="settings_whatsapp_enable">{gender, select, male {הפעל} female {הפעילי} other {הפעלה}}</string>
+    <string name="settings_whatsapp_howto">כיצד להפעיל:</string>
+    <string name="settings_whatsapp_step1">1. {gender, select, male {בחר «שירותי נגישות»} female {בחרי «שירותי נגישות»} other {בחירה ב«שירותי נגישות»}} (Accessibility services)</string>
+    <string name="settings_whatsapp_step2">2. {gender, select, male {חפש «Qponix» ברשימה} female {חפשי «Qponix» ברשימה} other {חיפוש «Qponix» ברשימה}}</string>
+    <string name="settings_whatsapp_step3">3. {gender, select, male {הפעל את השירות ואשר «אישור»} female {הפעילי את השירות ואשרי «אישור»} other {הפעלת השירות ואישור «אישור»}}</string>
+    <string name="settings_whatsapp_step4">4. {gender, select, male {חזור לאפליקציה} female {חזרי לאפליקציה} other {חזרה לאפליקציה}} — כל קופון שיגיע ב-WhatsApp יזוהה אוטומטית</string>
+</resources>

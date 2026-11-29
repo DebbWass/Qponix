@@ -57,6 +57,10 @@ Active tab for user confirmation/rejection. Confidence is clamped to `[0,1]`.
 Codes keep their original casing. A weak code (letters-only without an explicit label) or several amounts
 without value context cap confidence at 0.59 → pending. Dates are strictly validated (`java.time`).
 Parser changes must start with regression tests in `SmsParserRegressionTest`.
+Hebrew and English messages are parsed regardless of the UI language. Numeric dates: day-first by default; a
+decision ladder (`SmsParser.resolveExpiry`, `DateHints` from `AppPreferences.dateHints()`) handles month-first
+(US) dates — see `docs/I18N_ASSESSMENT.md` §3.3. Textual English dates ("Dec 31, 2026") are normalized to ISO.
+Every parse entry point must pass the hints (`MessageIngestor`, `SmsReader`, Settings rescan, Detail).
 
 ## Database
 Room v3 (migrations 1→2→3). Two tables: `coupons` (21 columns) and `usage_log` (6 columns).
@@ -73,8 +77,22 @@ Real-time intake (SMS + WhatsApp) goes through `data/ingest/MessageIngestor` (pa
 notification per `NewCouponNotificationPolicy`).
 
 ## Language & Locale
-All UI text is in **Hebrew**. RTL layout is enabled in `AndroidManifest.xml`.
-Date format: `dd/MM/yyyy`. Currency default: `₪`.
+All UI text is in **Hebrew** and lives in string resources: `res/values/strings.xml` (shared) and
+`res/values/strings_<area>.xml` (per screen). Never hard-code UI text in Kotlin — composables use
+`appStringResource` / `appPluralStringResource` (`util/Gendered.kt` — never the raw Compose
+`stringResource`, a test enforces it); ViewModels and `util/` return `UiText` (`util/UiText.kt`: resource ID +
+args, resolved in the UI), never a resolved `String`. Coupon content (code, sender, message text, currency) and stored
+markers (`Coupon.MANUAL_SENDER`, `CouponRepositoryImpl.CORRECTION_PREFIX`) are data — never translate them.
+English UI lives in `res/values-en/` (every key must exist there — `EnglishUiTest` and lint `MissingTranslation`
+enforce it). UI language: phone language by default, or the in-app picker (`util/AppLanguage`, AppCompat per-app
+locales; `MainActivity` is an `AppCompatActivity`). Layout direction follows the *resolved* UI language
+(`R.bool.ui_is_rtl`), not the system. Text that shows message/user content (SMS body, business/sender name, notes,
+keywords) uses `style = ….merge(ContentDirection)` so Hebrew content reads correctly in the English UI and vice versa.
+Date format: `dd/MM/yyyy` in both languages (numeric patterns use `Locale.ROOT`).
+Currency default: `₪`. Multi-language plan and decisions: `docs/I18N_ASSESSMENT.md`.
+Hebrew addressing is user-selectable (male / female / neutral, default neutral): a string that addresses the user
+is written as ICU `{gender, select, male {…} female {…} other {…}}` (`other` = neutral phrasing); format args inside
+gendered strings must be numbers only.
 
 ## Coding Conventions
 - All UI in Jetpack Compose (no XML layouts)

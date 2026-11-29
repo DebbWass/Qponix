@@ -7,7 +7,9 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.cupons.sms.util.appStringResource
 import androidx.compose.ui.text.input.KeyboardType
+import com.cupons.sms.R
 import com.cupons.sms.ui.theme.PrimaryGreen
 import com.cupons.sms.util.DateUtils
 import java.text.SimpleDateFormat
@@ -46,7 +48,7 @@ fun DateInputField(
     val initialMillis: Long? = remember(value) {
         if (value.length == 10) {
             try {
-                val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+                val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT)
                 sdf.isLenient = false
                 // DatePicker מצפה ל-UTC midnight
                 val parsed = sdf.parse(value) ?: return@remember null
@@ -89,12 +91,12 @@ fun DateInputField(
                     }
                     showPicker = false
                 }) {
-                    Text("אישור", color = PrimaryGreen)
+                    Text(appStringResource(R.string.date_picker_ok), color = PrimaryGreen)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text("ביטול")
+                    Text(appStringResource(R.string.action_cancel))
                 }
             }
         ) {
@@ -115,7 +117,7 @@ fun DateInputField(
             IconButton(onClick = { showPicker = true }) {
                 Icon(
                     imageVector        = Icons.Default.CalendarMonth,
-                    contentDescription = "בחר תאריך מתאריכון",
+                    contentDescription = appStringResource(R.string.date_picker_open),
                     tint               = PrimaryGreen
                 )
             }
