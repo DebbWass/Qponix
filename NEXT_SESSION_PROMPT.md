@@ -21,7 +21,8 @@ F-Droid / Samsung Galaxy Store). Work in the git worktree
 - Step 1 ✅ — `targetSdk` 36 / `compileSdk` 36 + `compileSdkMinor = 1` (platform `android-36.1`), release signing
   from git-ignored `keystore.properties` (template `keystore.properties.example`), APK name
   `Qponix-<version>-release.apk`, `docs/RELEASE.md`.
-- Next: the **user** creates the signing key + `keystore.properties` (`docs/RELEASE.md` §1) — never
+- Signing key ✅ (2026-11-30): `D:\Keys\qponix-release.jks`, `keystore.properties` in the worktree root; signed APK verified.
+- Was: the **user** creates the signing key + `keystore.properties` (`docs/RELEASE.md` §1) — never
   create, read or print the user's key passwords. Then: signed `assembleRelease`, install on a real phone and check the
   R8 build (SMS scan, real-time SMS, WhatsApp, backup export/import, language switch), version + CHANGELOG,
   `gh release create` only on the user's explicit OK (the repo is public).

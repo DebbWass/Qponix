@@ -35,7 +35,10 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
   instructions, Android developer verification (2027 global), other stores.
 
 ### Exact next step
-1. **User:** create the signing key and `keystore.properties` (`docs/RELEASE.md` §1) — the password stays with the user.
+1. ✅ (2026-11-30) User created `D:\Keys\qponix-release.jks` + `keystore.properties` (worktree root, git-ignored).
+   Signed `Qponix-1.0.0-release.apk` built and verified (APK Signature Scheme v2, targetSdk 36).
+   Signing certificate SHA-256: `ed14ed2124d0c34730b7388f1acfa2b5bb3a011657643cebc866719c9d690af5`.
+   Installing over a debug build fails (different signature): export a backup, uninstall, install, import.
 2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
    backup export/import, language switch).
 3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
