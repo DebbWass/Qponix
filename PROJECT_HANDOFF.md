@@ -39,6 +39,13 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    Signed `Qponix-1.0.0-release.apk` built and verified (APK Signature Scheme v2, targetSdk 36).
    Signing certificate SHA-256: `ed14ed2124d0c34730b7388f1acfa2b5bb3a011657643cebc866719c9d690af5`.
    Installing over a debug build fails (different signature): export a backup, uninstall, install, import.
+   Emulator (API 35) with the signed R8 APK, 2026-11-30 — no crash, no R8 issue: SMS permission + inbox scan (6),
+   real-time SMS (Hebrew + English), new-coupon notification, Detail + swipe, mark as used → Archive, switch to
+   Hebrew (RTL), backup export (8 coupons + 1 usage log, JSON keys intact) and restore (8 duplicates skipped).
+   Not covered: WhatsApp (no WhatsApp on the emulator), expiry reminders, Android 8–12.
+   Finding (existing behavior, not a release regression): on Android 13+ `POST_NOTIFICATIONS` is requested only
+   when the user turns on a notification switch in Settings, so a new user gets no new-coupon notifications until
+   then (Settings shows "Blocked: notification permission was not granted").
 2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
    backup export/import, language switch).
 3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
