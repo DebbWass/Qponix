@@ -61,7 +61,14 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    and decide the primary channel with the user (`docs/RELEASE.md` §4).
    ✅ User QA on the phone (2026-11-30): "everything seems to work" (checklist: scan + permission dialogs,
    real-time SMS notification, WhatsApp, language switch, backup export/import). Not covered: Android 8–12.
-3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
+3. ✅ (2026-11-30, user's OK) **Released `v1.0.0`** on GitHub Releases (tag on `main` f56445f — same code as the
+   tested APK; PRs #5 and #6 merged): https://github.com/DebbWass/Qponix/releases/tag/v1.0.0 — asset
+   `Qponix-1.0.0-release.apk`, file SHA-256 `b20f5545d9e09f164812dd2a861bfcf1e1a0c23aec48abcddc9d7c4c22b0ea83`.
+   Release notes (Hebrew + English) explain the Play Protect block and both workarounds. `CHANGELOG.md` has `[1.0.0]`.
+4. **Next:** test Obtainium on the user's phone (add the repo, install Qponix through it) — does Play Protect treat it
+   as a store install or block it? Then decide the main channel with the user (Obtainium / F-Droid / Galaxy Store).
+   Developer verification registration (`docs/RELEASE.md` §5) before global enforcement in 2027.
+   Next APK: `versionCode` 2+, same signing key.
 
 ---
 
