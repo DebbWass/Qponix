@@ -4,6 +4,10 @@ All notable changes are documented here. Dates are absolute.
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-11-30
+
+First public release: signed APK on GitHub Releases (`v1.0.0`), outside Google Play.
+
 ### Changed — Ready for release outside Google Play (2026-11-29)
 - Targets Android 16 (`targetSdk` 36, `compileSdk` 36.1).
 - Release builds are signed from a local `keystore.properties` (never committed; see `keystore.properties.example`).
