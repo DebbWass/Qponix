@@ -8,6 +8,9 @@ All notable changes are documented here. Dates are absolute.
 - Targets Android 16 (`targetSdk` 36, `compileSdk` 36.1).
 - Release builds are signed from a local `keystore.properties` (never committed; see `keystore.properties.example`).
 - APK file name: `Qponix-<version>-release.apk`.
+- New-coupon notifications work from the start: the first "Scan SMS" tap asks for notification permission together
+  with the SMS permissions (Android 13+). Previously it was asked only when turning on a switch in Settings, so new
+  users got no notifications. 319 JVM tests.
 - New `docs/RELEASE.md`: signing key, signed build, GitHub Releases, install instructions, other stores.
 
 ### Added — English coupon messages and US-style dates (2026-11-29)

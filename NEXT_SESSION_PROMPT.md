@@ -12,7 +12,7 @@ F-Droid / Samsung Galaxy Store). Work in the git worktree
    next step), then `docs/RELEASE.md`.
 2. `git status` and `git log --oneline -10`.
 3. Verify: `.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease lint`
-   Expected: **315/315** tests, both builds SUCCESS, lint **0 errors**.
+   Expected: **319/319** tests, both builds SUCCESS, lint **0 errors**.
    If the worktree has no `local.properties`, copy it from `D:\AI_Agents\CuponsSMS\local.properties`.
    If results differ, the repo wins — investigate and document in `PROJECT_HANDOFF.md`.
 
@@ -21,6 +21,8 @@ F-Droid / Samsung Galaxy Store). Work in the git worktree
 - Step 1 ✅ — `targetSdk` 36 / `compileSdk` 36 + `compileSdkMinor = 1` (platform `android-36.1`), release signing
   from git-ignored `keystore.properties` (template `keystore.properties.example`), APK name
   `Qponix-<version>-release.apk`, `docs/RELEASE.md`.
+- Notification permission ✅ (2026-11-30): asked together with the SMS permissions on the first "Scan SMS" tap
+  (`ui/screens/home/ScanPermissions`); emulator-verified with the signed APK.
 - Signing key ✅ (2026-11-30): `D:\Keys\qponix-release.jks`, `keystore.properties` in the worktree root; signed APK verified.
 - Was: the **user** creates the signing key + `keystore.properties` (`docs/RELEASE.md` §1) — never
   create, read or print the user's key passwords. Then: signed `assembleRelease`, install on a real phone and check the

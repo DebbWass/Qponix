@@ -17,7 +17,7 @@ app, and coupon management is not a permitted exception, so automatic SMS scanni
 Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring-shamir-8df616`), based on
 `origin/main` @ 404d869 (after PR #4). Local commits only; no push/PR until the user asks.
 
-**Status:** `testDebugUnitTest` **315/315** · `assembleDebug` + `assembleRelease` SUCCESS · lint 0 errors.
+**Status:** `testDebugUnitTest` **319/319** · `assembleDebug` + `assembleRelease` SUCCESS · lint 0 errors.
 
 ### Decisions (user, 2026-11-29)
 - **R1 — Channel:** the full app (automatic SMS + WhatsApp) is distributed outside Play — GitHub Releases first,
@@ -46,6 +46,10 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    Finding (existing behavior, not a release regression): on Android 13+ `POST_NOTIFICATIONS` is requested only
    when the user turns on a notification switch in Settings, so a new user gets no new-coupon notifications until
    then (Settings shows "Blocked: notification permission was not granted").
+   **Fixed (2026-11-30, user's OK):** the first "Scan SMS" tap now asks for notifications together with the SMS
+   permissions (`ui/screens/home/ScanPermissions`, `ScanPermissionsTest` 4). Once SMS is granted the scan never asks
+   again — after a refusal, the Settings switches still request it. Emulator (signed APK, permissions revoked): two
+   dialogs on the first tap, Settings shows both notification switches on, no dialog on the next scan.
 2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
    backup export/import, language switch).
 3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
