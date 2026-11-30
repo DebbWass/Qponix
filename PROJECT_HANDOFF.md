@@ -65,8 +65,11 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    tested APK; PRs #5 and #6 merged): https://github.com/DebbWass/Qponix/releases/tag/v1.0.0 — asset
    `Qponix-1.0.0-release.apk`, file SHA-256 `b20f5545d9e09f164812dd2a861bfcf1e1a0c23aec48abcddc9d7c4c22b0ea83`.
    Release notes (Hebrew + English) explain the Play Protect block and both workarounds. `CHANGELOG.md` has `[1.0.0]`.
-4. **Next:** test Obtainium on the user's phone (add the repo, install Qponix through it) — does Play Protect treat it
-   as a store install or block it? Then decide the main channel with the user (Obtainium / F-Droid / Galaxy Store).
+4. ✗ Obtainium (2026-11-30): the user could not even install Obtainium itself from its GitHub page on the S22 —
+   Play Protect blocked it (Obtainium is not on Play). So Obtainium is no way around the block for ordinary users.
+   **Next:** decide the main channel with the user — Samsung Galaxy Store first (preinstalled on Samsung phones, a
+   store install, not internet sideloading; SMS permissions at Samsung's discretion), then possibly F-Droid (its
+   client is itself sideloaded — may hit the same block).
    Developer verification registration (`docs/RELEASE.md` §5) before global enforcement in 2027.
    Next APK: `versionCode` 2+, same signing key.
 

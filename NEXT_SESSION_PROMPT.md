@@ -27,7 +27,8 @@ F-Droid / Samsung Galaxy Store). Work in the git worktree
 - Real phone ✅ (2026-11-30): Play Protect blocks phone-side install (SMS permissions) — installed over USB
   (`adb install --user 0`); user QA passed.
 - **Released `v1.0.0`** ✅ (2026-11-30) on GitHub Releases; PRs #5, #6 merged into `main`.
-- **Next:** test Obtainium on the user's phone, then choose the main channel (Obtainium / F-Droid / Galaxy Store);
+- Obtainium ✗ (2026-11-30): Play Protect blocked installing Obtainium itself on the S22 — not a workaround.
+- **Next:** choose the main channel with the user — Galaxy Store first (store install), then maybe F-Droid;
   developer verification (`docs/RELEASE.md` §5). Next APK needs `versionCode` 2+ and the same key.
 - Was: the **user** creates the signing key + `keystore.properties` (`docs/RELEASE.md` §1) — never
   create, read or print the user's key passwords. Then: signed `assembleRelease`, install on a real phone and check the
