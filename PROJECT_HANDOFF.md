@@ -59,7 +59,8 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    GitHub hit the same block (only workaround: turn off Play Protect app scanning). Before `gh release create`,
    check whether installs via F-Droid / Galaxy Store / Obtainium are treated as store installs (likely not blocked)
    and decide the primary channel with the user (`docs/RELEASE.md` §4).
-   Still to check on the phone: SMS scan, real-time SMS, WhatsApp, backup export/import, language switch.
+   ✅ User QA on the phone (2026-11-30): "everything seems to work" (checklist: scan + permission dialogs,
+   real-time SMS notification, WhatsApp, language switch, backup export/import). Not covered: Android 8–12.
 3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
 
 ---
