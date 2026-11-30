@@ -50,8 +50,17 @@ Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring
    permissions (`ui/screens/home/ScanPermissions`, `ScanPermissionsTest` 4). Once SMS is granted the scan never asks
    again — after a refusal, the Settings switches still request it. Emulator (signed APK, permissions revoked): two
    dialogs on the first tap, Settings shows both notification switches on, no dialog on the next scan.
-2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
-   backup export/import, language switch).
+2. Real phone (Samsung Galaxy S22, Android 16), 2026-11-30: installing the APK from the phone (file manager)
+   was **blocked by Play Protect enhanced fraud protection** — "This app can request access to sensitive data",
+   no "install anyway". It blocks sideloads from browsers / messaging apps / file managers when the app requests
+   `READ_SMS` / `RECEIVE_SMS` / accessibility (185+ markets since 2025). Installed via USB instead
+   (`adb install --user 0 …` — not an internet-sideloading source); launches OK. Phone has a second user (150,
+   Secure Folder): `pm`/`am` commands need `--user 0`. **Distribution impact:** users downloading the APK from
+   GitHub hit the same block (only workaround: turn off Play Protect app scanning). Before `gh release create`,
+   check whether installs via F-Droid / Galaxy Store / Obtainium are treated as store installs (likely not blocked)
+   and decide the primary channel with the user (`docs/RELEASE.md` §4).
+   ✅ User QA on the phone (2026-11-30): "everything seems to work" (checklist: scan + permission dialogs,
+   real-time SMS notification, WhatsApp, language switch, backup export/import). Not covered: Android 8–12.
 3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
 
 ---
