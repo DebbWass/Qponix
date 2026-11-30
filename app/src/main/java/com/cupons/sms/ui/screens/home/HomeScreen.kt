@@ -2,6 +2,7 @@ package com.cupons.sms.ui.screens.home
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
@@ -272,10 +273,10 @@ fun HomeScreen(
                                     viewModel.cancelImport()
                                     return@clickable
                                 }
-                                val missing = listOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-                                    .filter {
-                                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-                                    }
+                                // הרשאות SMS חסרות (+ התראות ב-Android 13+, באותה בקשה — ראה ScanPermissions)
+                                val missing = ScanPermissions.toRequest(Build.VERSION.SDK_INT) {
+                                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                                }
                                 // חסרה הרשאה כלשהי → בקשה; הסריקה מתחילה ב-callback אם READ_SMS קיימת
                                 if (missing.isEmpty()) viewModel.importFromSms()
                                 else permissionLauncher.launch(missing.toTypedArray())

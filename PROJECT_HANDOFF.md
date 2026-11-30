@@ -7,10 +7,56 @@
 
 Android app (Hebrew, RTL, fully offline) for managing digital coupons / gift cards received via SMS and WhatsApp.
 Kotlin + Jetpack Compose (Material 3), Clean Architecture + MVVM, Room 2.6.1, Hilt 2.52, DataStore, WorkManager.
-Package `com.cupons.sms`, minSdk 26, targetSdk 35, AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
+Package `com.cupons.sms`, minSdk 26, targetSdk 36 (compileSdk 36.1), AGP 8.13.2, Gradle wrapper 9.0.0, JDK 17.
 Layers: `data/` (Room, SMS parsing, repo impl), `domain/` (models, repo interface, use case), `ui/` (Compose + ViewModels), `di/` (Hilt).
 
-## Current effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ ALL PHASES (0, 0b, 1, 2) COMPLETE
+## Current effort — Release outside Google Play (2026-11-29) 🔄 IN PROGRESS
+
+Requested by the user: publish the app. Google Play allows `READ_SMS` / `RECEIVE_SMS` only for the default SMS
+app, and coupon management is not a permitted exception, so automatic SMS scanning cannot ship on Play.
+Branch `claude/admiring-shamir-8df616` (git worktree `.claude/worktrees/admiring-shamir-8df616`), based on
+`origin/main` @ 404d869 (after PR #4). Local commits only; no push/PR until the user asks.
+
+**Status:** `testDebugUnitTest` **319/319** · `assembleDebug` + `assembleRelease` SUCCESS · lint 0 errors.
+
+### Decisions (user, 2026-11-29)
+- **R1 — Channel:** the full app (automatic SMS + WhatsApp) is distributed outside Play — GitHub Releases first,
+  F-Droid / Samsung Galaxy Store later. A limited Play version (no SMS permissions) is optional, later, and would
+  use a separate package name (e.g. `com.cupons.sms.lite`); `com.cupons.sms` stays with the full app.
+
+### Step 1 — what changed (build ready for release)
+- `compileSdk` 36 + `compileSdkMinor = 1` (installed platform is `android-36.1`), `targetSdk` 36 (Android 16).
+  API 36 review: edge-to-edge already on (`enableEdgeToEdge`), no `onBackPressed`, no orientation lock — no code
+  changes needed. Robolectric stays pinned to SDK 34.
+- Release signing from `keystore.properties` at the project root (git-ignored; template
+  `keystore.properties.example`). Without it `assembleRelease` produces an unsigned APK.
+- Output file name `Qponix-<versionName>-<buildType>.apk` (`base.archivesName`).
+- `docs/RELEASE.md`: creating/backing up the key, signed build, `apksigner verify`, GitHub Release, install
+  instructions, Android developer verification (2027 global), other stores.
+
+### Exact next step
+1. ✅ (2026-11-30) User created `D:\Keys\qponix-release.jks` + `keystore.properties` (worktree root, git-ignored).
+   Signed `Qponix-1.0.0-release.apk` built and verified (APK Signature Scheme v2, targetSdk 36).
+   Signing certificate SHA-256: `ed14ed2124d0c34730b7388f1acfa2b5bb3a011657643cebc866719c9d690af5`.
+   Installing over a debug build fails (different signature): export a backup, uninstall, install, import.
+   Emulator (API 35) with the signed R8 APK, 2026-11-30 — no crash, no R8 issue: SMS permission + inbox scan (6),
+   real-time SMS (Hebrew + English), new-coupon notification, Detail + swipe, mark as used → Archive, switch to
+   Hebrew (RTL), backup export (8 coupons + 1 usage log, JSON keys intact) and restore (8 duplicates skipped).
+   Not covered: WhatsApp (no WhatsApp on the emulator), expiry reminders, Android 8–12.
+   Finding (existing behavior, not a release regression): on Android 13+ `POST_NOTIFICATIONS` is requested only
+   when the user turns on a notification switch in Settings, so a new user gets no new-coupon notifications until
+   then (Settings shows "Blocked: notification permission was not granted").
+   **Fixed (2026-11-30, user's OK):** the first "Scan SMS" tap now asks for notifications together with the SMS
+   permissions (`ui/screens/home/ScanPermissions`, `ScanPermissionsTest` 4). Once SMS is granted the scan never asks
+   again — after a refusal, the Settings switches still request it. Emulator (signed APK, permissions revoked): two
+   dialogs on the first tap, Settings shows both notification switches on, no dialog on the next scan.
+2. Build the signed APK, install it on a real phone (R8 release build — check SMS scan, real-time SMS, WhatsApp,
+   backup export/import, language switch).
+3. Bump version if needed, move `[Unreleased]` in `CHANGELOG.md` to `1.0.0`, `gh release create v1.0.0` (on the user's OK).
+
+---
+
+## Previous effort — Multi-language support (Hebrew + English) (2026-11-29) ✅ ALL PHASES (0, 0b, 1, 2) COMPLETE (merged as PR #4)
 
 Requested by the user: explore multi-language support, then implement. Branch `claude/gallant-ramanujan-41f486`
 (git worktree `.claude/worktrees/gallant-ramanujan-41f486`), based on `main` @ 7051110 (after PR #3).

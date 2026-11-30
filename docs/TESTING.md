@@ -2,7 +2,7 @@
 
 ## סקירה
 
-הפרויקט מכוסה ב-**315 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
+הפרויקט מכוסה ב-**319 בדיקות JVM** (ללא צורך במכשיר/אמולטור) ובנוסף חבילת בדיקות מכשירניות אחת.
 כל בדיקות ה-JVM רצות דרך Robolectric / JUnit4 / MockK / Turbine.
 
 ## הרצה
@@ -47,6 +47,7 @@
 | `data/repository/IntakeDedupTest` (8) | Robolectric + Room | חלון ±24h, קוד ללא רגישות לאותיות, קוד חוזר אחרי החלון, שולחים שונים, מחוק לא חוזר, ידניים פטורים, קליטה מקבילה = שורה אחת, תזכורות לא כוללות ממתינים |
 | `data/sms/SmsReaderTest` (2) | Robolectric | אין הרשאה ≠ תיבה ריקה; Provider ללא cursor = כישלון |
 | `data/whatsapp/WhatsAppNotificationExtractorTest` (6) | Robolectric | חילוץ סינכרוני, WhatsApp + Business, BIG_TEXT/TEXT_LINES, ללא טקסט, חבילות/אירועים אחרים, מזהה מקור יציב |
+| `ui/screens/home/ScanPermissionsTest` (4) | JUnit | הרשאות כפתור "סריקת SMS": התראות (Android 13+) מתבקשות יחד עם ה-SMS בבקשה הראשונה, לא לפני Android 13, ולא שוב כשה-SMS כבר מאושרות |
 | `util/NotificationStatusTest` (4) | Robolectric (SDK 34) | ENABLED / PERMISSION_REQUIRED / APP_DISABLED / CHANNEL_DISABLED |
 | `ui/screens/home/HomeViewModelTest` (11) | MockK + Turbine | פיצול active/expired (כולל ללא תאריך שעברה שנה), קופונים עם אותו קוד נשארים גלויים, "נמחקו" לפי זהות + חיפוש, מעבר ל"פג תוקף" / "פג בקרוב" עם הזמן (שעון וירטואלי), מצב בחירה מרובה, מניעת סריקות חופפות, רשימת ממתינים מ-Room בלבד, הודעות סטטוס סריקה, ביטול |
 | `ui/screens/detail/DetailViewModelTest` (12) | MockK | טעינה / `notFound` / מחיקה, שמירה אטומית, חסימת לחיצה כפולה, כישלון משאיר דיאלוג פתוח, NOT_ALLOWED, שחזור |
